@@ -26,35 +26,18 @@ export default function BottomDock({
   learnedCount,
   awayMode,
   statusText,
-  lastReply,
-  pendingReviewId,
-  onReviewPending,
   onQuickApprovals,
   onQuickTasks,
   onQuickLearned,
   onToggleAway,
   onQuickSpawn,
   inputRef,
+  chatFeedSlot,
 }) {
   return (
     <div className="dock-wrapper">
-      {/* Compact Tanglish reply toast pill (+ instant Review & Install CTA when a new module is drafted!) */}
-      {lastReply && (
-        <div className="ultron-reply-toast" role="status" aria-live="polite">
-          <span className="toast-tag">ULTRON</span>
-          <span style={{ flex: 1, minWidth: 0 }}>{lastReply}</span>
-          {pendingReviewId && (
-            <button
-              type="button"
-              id="toast-review-install-btn"
-              className="toast-action-btn"
-              onClick={() => onReviewPending(pendingReviewId)}
-            >
-              Review &amp; Install
-            </button>
-          )}
-        </div>
-      )}
+      {/* Always-Visible Conversation Stream directly above Dock */}
+      {chatFeedSlot}
 
       {/* Primary Mic + Typing Glass Dock */}
       <form
@@ -122,7 +105,7 @@ export default function BottomDock({
         </button>
       </form>
 
-      {/* Clean Generic Quick Control Pills (NO hardcoded example cards!) */}
+      {/* Clean Generic Quick Control Pills */}
       <div className="quick-row">
         <button type="button" id="quick-approvals-btn" className="quick-pill" onClick={onQuickApprovals}>
           <ShieldCheck size={14} color="#ff8c42" />

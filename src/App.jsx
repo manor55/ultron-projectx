@@ -5,6 +5,7 @@ import FloatingCard from './components/FloatingCard';
 import CardsDrawer from './components/CardsDrawer';
 import ApprovalsOverlay from './components/ApprovalsOverlay';
 import BottomDock from './components/BottomDock';
+import ChatFeed from './components/ChatFeed';
 import ModuleSandbox from './components/ModuleSandbox';
 import {
   ActivityCardBody,
@@ -23,7 +24,6 @@ import {
   INITIAL_APPROVALS,
   INITIAL_BRIEFING,
   INITIAL_LEADS,
-  INITIAL_MESSAGES,
   INITIAL_PROJECTS,
   INITIAL_TASKS,
   INITIAL_WORKERS,
@@ -37,13 +37,14 @@ import {
   synthesizeModule,
 } from './lib/moduleEngine';
 import {
+  checkBackendHealth,
   generateModuleWithAI,
   recordApprovalDecision,
   sendChatMessage,
   triggerAutonomousRun,
 } from './lib/api';
 
-const STORAGE_KEY = 'ultron_projectx_layout_v4';
+const STORAGE_KEY = 'ultron_projectx_layout_v5';
 
 function getTimeIST() {
   try {
@@ -61,7 +62,6 @@ function getTimeIST() {
 }
 
 export default function App() {
-  // Zero default cards open on launch — pure 3D interactive ULTRON engine greets Manova!
   const [cards, setCards] = useState(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
@@ -70,12 +70,11 @@ export default function App() {
         if (Array.isArray(parsed) && parsed.length > 0) return parsed;
       }
     } catch {
-      // ignore storage errors
+      // ignore
     }
     return DEFAULT_CARD_LAYOUTS;
   });
 
-  // Permanent Self-Learned Module Library (persisted in localStorage; ready for Supabase `modules` table!)
   const [learnedModules, setLearnedModules] = useState(() => {
     try {
       const saved = localStorage.getItem(MODULES_STORAGE_KEY);
@@ -84,7 +83,7 @@ export default function App() {
         if (Array.isArray(parsed)) return parsed;
       }
     } catch {
-      // ignore storage errors
+      // ignore
     }
     return [];
   });
@@ -95,7 +94,18 @@ export default function App() {
   const [projects] = useState(INITIAL_PROJECTS);
   const [workers, setWorkers] = useState(INITIAL_WORKERS);
   const [activity, setActivity] = useState(INITIAL_ACTIVITY);
-  const [messages, setMessages] = useState(INITIAL_MESSAGES);
+  const [messages, setMessages] = useState([
+    {
+      id: 'init-1',
+      role: 'ultron',
+      time: 'Live',
+      text: 'Vanakkam Manova! Exact approved engine core live — drag to tilt, tap any glowing part to inspect. Ask anything below; messages stay visible here.',
+    },
+  ]);
+
+  const [aiOnline, setAiOnline] = useState(false);
+  const [isThinking, setIsThinking] = useState(false);
+  const [chatExpanded, setChatExpanded] = useState(false);
 
   const [awayMode, setAwayMode] = useState(false);
   const [engineMode, setEngineMode] = useState('thinking');
@@ -105,10 +115,8 @@ export default function App() {
   const [overlayOpen, setOverlayOpen] = useState(false);
   const [selectedApprovalId, setSelectedApprovalId] = useState(null);
   const [highlightedCardId, setHighlightedCardId] = useState(null);
-  const [pendingReviewId, setPendingReviewId] = useState(null);
 
   const [input, setInput] = useState('');
-  const [lastReply, setLastReply] = useState('Vanakkam Manova. Ask for anything — if I don’t have it, I’ll code & learn it.');
   const [listening, setListening] = useState(false);
   const [voiceReplyEnabled, setVoiceReplyEnabled] = useState(false);
   const [isMobile, setIsMobile] = useState(() => window.innerWidth < 960);
@@ -116,11 +124,23 @@ export default function App() {
   const inputRef = useRef(null);
   const recognitionRef = useRef(null);
   const zCounterRef = useRef(40);
-  const replyTimerRef = useRef(null);
 
   const speechSupported =
     typeof window !== 'undefined' &&
     Boolean(window.SpeechRecognition || window.webkitSpeechRecognition);
+
+  // Probe live Render Phase 9 AI Backend on mount (auto-connects on jarvis-p003.pages.dev!)
+  useEffect(() => {
+    let alive = true;
+    checkBackendHealth().then((res) => {
+      if (alive && res.ok && res.aiEnabled) {
+        setAiOnline(true);
+      }
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   useEffect(() => {
     try {
@@ -144,16 +164,8 @@ export default function App() {
     return () => window.removeEventListener('resize', onResize);
   }, []);
 
-  const showReply = useCallback(
-    (text, reviewApprovalId = null) => {
-      setLastReply(text);
-      setPendingReviewId(reviewApprovalId);
-      if (replyTimerRef.current) clearTimeout(replyTimerRef.current);
-      replyTimerRef.current = setTimeout(() => {
-        setLastReply('');
-        setPendingReviewId(null);
-      }, reviewApprovalId ? 14000 : 6500);
-
+  const speakIfEnabled = useCallback(
+    (text) => {
       if (voiceReplyEnabled && typeof window !== 'undefined' && 'speechSynthesis' in window) {
         try {
           window.speechSynthesis.cancel();
@@ -167,6 +179,17 @@ export default function App() {
       }
     },
     [voiceReplyEnabled]
+  );
+
+  const pushMessage = useCallback(
+    (text, extras = {}) => {
+      setMessages((prev) => [
+        ...prev.slice(-39),
+        { id: `a-${Date.now()}-${Math.random()}`, role: 'ultron', time: getTimeIST(), text, ...extras },
+      ]);
+      speakIfEnabled(text);
+    },
+    [speakIfEnabled]
   );
 
   const pushActivity = useCallback((text, tone = 'orange') => {
@@ -223,19 +246,7 @@ export default function App() {
         }
         return [
           ...prev,
-          {
-            id: mod.id,
-            type: 'module',
-            moduleId: mod.id,
-            title: mod.name,
-            isOpen: true,
-            isMinimized: false,
-            x,
-            y,
-            w,
-            h,
-            z: nextZ,
-          },
+          { id: mod.id, type: 'module', moduleId: mod.id, title: mod.name, isOpen: true, isMinimized: false, x, y, w, h, z: nextZ },
         ];
       });
       flashHighlight(mod.id);
@@ -243,23 +254,20 @@ export default function App() {
     [flashHighlight]
   );
 
-  // Queue a self-coded NEW module into Pending Approvals before installing!
   const proposeNewModule = useCallback(
     async (requestText, coords = POSITION_SLOTS['top right'], size = { w: 22.8, h: 37 }, placementDesc = 'right') => {
-      // INTEGRATION: When VITE_MODE=live, ask real FastAPI Groq/Gemini backend first!
       let mod = null;
-      try {
-        const aiRes = await generateModuleWithAI(requestText);
-        if (aiRes && typeof aiRes.code === 'string' && aiRes.code.includes('<html')) {
-          const check = scanModuleSafety(aiRes.code);
-          if (check.safe) {
+      if (aiOnline) {
+        try {
+          const aiRes = await generateModuleWithAI(requestText);
+          if (aiRes && typeof aiRes.code === 'string' && scanModuleSafety(aiRes.code).safe) {
             mod = {
               id: `mod-ai-${Date.now()}`,
               slug: `ai-${Date.now()}`,
-              name: aiRes.name || 'AI Built Widget',
-              description: aiRes.description || requestText,
+              name: aiRes.name || 'AI Widget',
+              description: requestText,
               keywords: requestText.toLowerCase().split(/\s+/).filter((w) => w.length > 2),
-              externalHosts: aiRes.externalHosts || [],
+              externalHosts: [],
               source: 'ai-generated',
               version: 1,
               code: aiRes.code,
@@ -268,49 +276,51 @@ export default function App() {
               updatedAt: new Date().toISOString(),
             };
           }
+        } catch {
+          // fallback cleanly
         }
-      } catch {
-        // graceful fallback to local self-coding engine
       }
-
       if (!mod) mod = synthesizeModule(requestText);
 
       const safety = scanModuleSafety(mod.code);
       if (!safety.safe) {
-        showReply(`Blocked unsafe generated code: ${safety.issues.join(', ')}`);
+        pushMessage(`Blocked unsafe generated code: ${safety.issues.join(', ')}`);
         return;
       }
 
       const aprId = `apr-mod-${Date.now()}`;
-      const newApr = {
-        id: aprId,
-        title: `Install Module — ${mod.name}`,
-        shortHeading: `Install — ${mod.name}`,
-        subtitle: `Self-coded widget • Place ${placementDesc}`,
-        type: 'module',
-        channel: 'Sandboxed iframe',
-        risk: mod.externalHosts?.length ? 'Medium • External Read API' : 'Low • Offline Sandbox',
-        project: 'ULTRON Self-Learn',
-        createdAt: getTimeIST(),
-        status: 'pending',
-        draft: mod.code,
-        modulePayload: mod,
-        targetCoords: coords,
-        targetSize: size,
-      };
-      setApprovals((prev) => [newApr, ...prev]);
-      pushActivity(`ULTRON coded new module — ${mod.name} (awaiting OK)`, 'orange');
-      showReply(`New skill coded: "${mod.name}". Review & Install tap pannu!`, aprId);
+      setApprovals((prev) => [
+        {
+          id: aprId,
+          title: `Install Module — ${mod.name}`,
+          shortHeading: `Install — ${mod.name}`,
+          subtitle: `Self-coded widget • Place ${placementDesc}`,
+          type: 'module',
+          channel: 'Sandboxed iframe',
+          risk: mod.externalHosts?.length ? 'Medium • External Read API' : 'Low • Offline Sandbox',
+          project: 'ULTRON Self-Learn',
+          createdAt: getTimeIST(),
+          status: 'pending',
+          draft: mod.code,
+          modulePayload: mod,
+          targetCoords: coords,
+          targetSize: size,
+        },
+        ...prev,
+      ]);
+      pushActivity(`ULTRON coded module — ${mod.name} (awaiting OK)`, 'orange');
+      pushMessage(`New module coded: "${mod.name}". Tap Review & Install to inspect code and mount it (${placementDesc}).`, {
+        reviewApprovalId: aprId,
+      });
     },
-    [pushActivity, showReply]
+    [aiOnline, pushActivity, pushMessage]
   );
 
-  // Queue an EDIT to an already-learned module (natural language or manual code edit!)
   const proposeModuleEdit = useCallback(
     (mod, nextCode, summary) => {
       const safety = scanModuleSafety(nextCode);
       if (!safety.safe) {
-        showReply(`Blocked unsafe edit: ${safety.issues.join(', ')}`);
+        pushMessage(`Blocked unsafe edit: ${safety.issues.join(', ')}`);
         return;
       }
       const updated = {
@@ -318,10 +328,7 @@ export default function App() {
         code: nextCode,
         version: (mod.version || 1) + 1,
         source: 'self-edited',
-        history: [
-          { version: mod.version || 1, code: mod.code, savedAt: new Date().toISOString() },
-          ...(mod.history || []).slice(0, 5),
-        ],
+        history: [{ version: mod.version || 1, code: mod.code, savedAt: new Date().toISOString() }, ...(mod.history || []).slice(0, 5)],
         updatedAt: new Date().toISOString(),
       };
       const aprId = `apr-edit-${Date.now()}`;
@@ -342,10 +349,10 @@ export default function App() {
         },
         ...prev,
       ]);
-      pushActivity(`ULTRON drafted edit — ${mod.name} v${updated.version}`, 'blue');
-      showReply(`Update ready for "${mod.name}" (${summary}). Review & Install!`, aprId);
+      pushActivity(`Drafted edit — ${mod.name} v${updated.version}`, 'blue');
+      pushMessage(`Update ready for "${mod.name}" (${summary}).`, { reviewApprovalId: aprId });
     },
-    [pushActivity, showReply]
+    [pushActivity, pushMessage]
   );
 
   const rollbackModule = useCallback(
@@ -355,12 +362,12 @@ export default function App() {
           if (m.id !== moduleId || !m.history?.length) return m;
           const [last, ...rest] = m.history;
           pushActivity(`Rolled back ${m.name} → v${last.version}`, 'blue');
-          showReply(`Rolled back "${m.name}" to v${last.version}.`);
+          pushMessage(`Rolled back "${m.name}" to v${last.version}.`);
           return { ...m, code: last.code, version: last.version, history: rest, updatedAt: new Date().toISOString() };
         })
       );
     },
-    [pushActivity, showReply]
+    [pushActivity, pushMessage]
   );
 
   const forgetModule = useCallback(
@@ -370,13 +377,12 @@ export default function App() {
       setCards((prev) => prev.filter((c) => c.id !== moduleId));
       if (target) {
         pushActivity(`Forgot module — ${target.name}`, 'muted');
-        showReply(`Removed "${target.name}" from learned memory.`);
+        pushMessage(`Removed "${target.name}" from learned memory.`);
       }
     },
-    [learnedModules, pushActivity, showReply]
+    [learnedModules, pushActivity, pushMessage]
   );
 
-  // Approvals handlers — handles BOTH external action locks & self-coded module installs!
   const handleApprove = useCallback(
     async (id) => {
       const target = approvals.find((a) => a.id === id);
@@ -384,7 +390,6 @@ export default function App() {
       await recordApprovalDecision(id, 'approved');
       setApprovals((prev) => prev.map((a) => (a.id === id ? { ...a, status: 'approved' } : a)));
       setSelectedApprovalId(null);
-      setPendingReviewId(null);
 
       if ((target.type === 'module' || target.type === 'module-edit') && target.modulePayload) {
         const mod = target.modulePayload;
@@ -395,15 +400,15 @@ export default function App() {
         setOverlayOpen(false);
         mountModuleCard(mod, target.targetCoords || null, target.targetSize || null);
         pushActivity(`Installed module — ${mod.name} (v${mod.version})`, 'green');
-        showReply(`Installed & learned "${mod.name}" v${mod.version}! Live in sandbox now.`);
+        pushMessage(`Installed & learned "${mod.name}" v${mod.version}. Live inside sandbox.`);
       } else {
         pushActivity(`Approved (locked queue) — ${target.shortHeading}`, 'green');
-        showReply(`Approved! "${target.shortHeading}" queued safely — nothing auto-sent.`);
+        pushMessage(`Approved "${target.shortHeading}" — queued safely (nothing auto-sent).`);
       }
       setEngineMode('executing');
-      setTimeout(() => setEngineMode('watching'), 1600);
+      setTimeout(() => setEngineMode('watching'), 1500);
     },
-    [approvals, mountModuleCard, pushActivity, showReply]
+    [approvals, mountModuleCard, pushActivity, pushMessage]
   );
 
   const handleReject = useCallback(
@@ -413,11 +418,10 @@ export default function App() {
       await recordApprovalDecision(id, 'rejected');
       setApprovals((prev) => prev.map((a) => (a.id === id ? { ...a, status: 'rejected' } : a)));
       setSelectedApprovalId(null);
-      setPendingReviewId(null);
       pushActivity(`Rejected — ${target.shortHeading}`, 'muted');
-      showReply(`Rejected "${target.shortHeading}". Safe ah stop pannitten.`);
+      pushMessage(`Rejected "${target.shortHeading}".`);
     },
-    [approvals, pushActivity, showReply]
+    [approvals, pushActivity, pushMessage]
   );
 
   const handleCopyApproval = useCallback(
@@ -425,12 +429,12 @@ export default function App() {
       if (!item) return;
       try {
         await navigator.clipboard.writeText(item.draft);
-        showReply('Copied to clipboard Manova!');
+        pushMessage('Copied draft/code to clipboard.');
       } catch {
-        showReply('Select text inside preview to copy.');
+        pushMessage('Select text inside preview to copy.');
       }
     },
-    [showReply]
+    [pushMessage]
   );
 
   const handleToggleAway = useCallback(
@@ -441,14 +445,14 @@ export default function App() {
         await triggerAutonomousRun();
         setEngineMode('executing');
         pushActivity('Autonomous mode activated (Hard Lock ON)', 'orange');
-        showReply('Autonomous mode ON Manova! Research & prep run pannuven, send panna un OK venum.');
+        pushMessage('Autonomous mode ON Manova! Prep & research active — send panna un OK venum.');
       } else {
         setEngineMode('watching');
-        pushActivity('Switched to standby JARVIS mode', 'green');
-        showReply('Standing by Manova! 3D core cruising smooth.');
+        pushActivity('Switched to standby mode', 'green');
+        pushMessage('Standing by across all projects.');
       }
     },
-    [awayMode, pushActivity, showReply]
+    [awayMode, pushActivity, pushMessage]
   );
 
   const handleAddTask = useCallback(
@@ -464,14 +468,9 @@ export default function App() {
 
   const handleAddLead = useCallback(
     (name) => {
-      const initials = name
-        .split(/\s+/)
-        .map((w) => w[0])
-        .join('')
-        .slice(0, 2)
-        .toUpperCase();
+      const initials = name.split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
       setLeads((prev) => [
-        { id: `ld-${Date.now()}`, initials: initials || 'L', name, meta: 'Added via ULTRON • New', score: 78, status: 'orange' },
+        { id: `ld-${Date.now()}`, initials: initials || 'L', name, meta: 'Added via ULTRON', score: 78, status: 'orange' },
         ...prev,
       ]);
       pushActivity(`Lead saved — ${name}`, 'green');
@@ -482,7 +481,6 @@ export default function App() {
   const pendingApprovals = useMemo(() => approvals.filter((a) => a.status === 'pending'), [approvals]);
   const openTasksCount = useMemo(() => tasks.filter((t) => !t.done).length, [tasks]);
 
-  // Unified command executor (typed text OR Web Speech API transcript)
   const executeCommand = useCallback(
     async (rawText) => {
       const clean = rawText.trim();
@@ -490,11 +488,9 @@ export default function App() {
       setInput('');
 
       setMessages((prev) => [
-        ...prev.slice(-19),
+        ...prev.slice(-39),
         { id: `u-${Date.now()}`, role: 'user', time: getTimeIST(), text: clean },
       ]);
-
-      sendChatMessage(clean, { awayMode, pendingCount: pendingApprovals.length }).catch(() => {});
 
       const result = parseUltronCommand(clean, {
         cards,
@@ -505,147 +501,167 @@ export default function App() {
         awayMode,
       });
 
-      const { action, reply, engineMode: nextMode } = result;
+      const { action, reply, link, engineMode: nextMode } = result;
       if (nextMode) {
         setEngineMode(nextMode);
-        setTimeout(() => setEngineMode(awayMode ? 'executing' : 'thinking'), 2600);
+        setTimeout(() => setEngineMode(awayMode ? 'executing' : 'thinking'), 2200);
       }
 
-      switch (action.type) {
-        case 'SELECT_PART':
-          setSelectedPartId(action.partId);
-          pushActivity(`Inspected 3D core — ${action.partId}`, 'orange');
-          showReply(reply);
-          break;
-        case 'RESET_3D':
-          setSelectedPartId(null);
-          setResetOrbitSignal((n) => n + 1);
-          showReply(reply);
-          break;
-        case 'OPEN_OVERLAY':
-          setOverlayOpen(true);
-          setSelectedApprovalId(null);
-          setDrawerOpen(false);
-          showReply(reply);
-          break;
-        case 'CLOSE_OVERLAY':
-          setSelectedApprovalId(null);
-          setOverlayOpen(false);
-          showReply(reply);
-          break;
-        case 'CLOSE_TOP_OR_OVERLAY':
-          if (selectedApprovalId) setSelectedApprovalId(null);
-          else if (overlayOpen) setOverlayOpen(false);
-          else if (drawerOpen) setDrawerOpen(false);
-          showReply(reply);
-          break;
-        case 'SELECT_APPROVAL_INDEX': {
-          const item = pendingApprovals[action.index];
-          if (item) {
+      if (action.type !== 'NONE') {
+        switch (action.type) {
+          case 'SELECT_PART':
+            setSelectedPartId(action.partId);
+            pushActivity(`Inspected 3D part — ${action.partId}`, 'orange');
+            pushMessage(reply);
+            break;
+          case 'RESET_3D':
+            setSelectedPartId(null);
+            setResetOrbitSignal((n) => n + 1);
+            pushMessage(reply);
+            break;
+          case 'OPEN_OVERLAY':
             setOverlayOpen(true);
-            setSelectedApprovalId(item.id);
+            setSelectedApprovalId(null);
+            setDrawerOpen(false);
+            pushMessage(reply);
+            break;
+          case 'CLOSE_OVERLAY':
+            setSelectedApprovalId(null);
+            setOverlayOpen(false);
+            pushMessage(reply);
+            break;
+          case 'CLOSE_TOP_OR_OVERLAY':
+            if (selectedApprovalId) setSelectedApprovalId(null);
+            else if (overlayOpen) setOverlayOpen(false);
+            else if (drawerOpen) setDrawerOpen(false);
+            pushMessage(reply);
+            break;
+          case 'SELECT_APPROVAL_INDEX': {
+            const item = pendingApprovals[action.index];
+            if (item) {
+              setOverlayOpen(true);
+              setSelectedApprovalId(item.id);
+            }
+            pushMessage(reply);
+            break;
           }
-          showReply(reply);
-          break;
-        }
-        case 'DECIDE_APPROVAL': {
-          const item =
-            action.index >= 0
-              ? pendingApprovals[action.index]
-              : approvals.find((a) => a.id === selectedApprovalId) || pendingApprovals[0];
-          if (item) {
-            if (action.decision === 'approved') await handleApprove(item.id);
-            else await handleReject(item.id);
+          case 'DECIDE_APPROVAL': {
+            const item =
+              action.index >= 0
+                ? pendingApprovals[action.index]
+                : approvals.find((a) => a.id === selectedApprovalId) || pendingApprovals[0];
+            if (item) {
+              if (action.decision === 'approved') await handleApprove(item.id);
+              else await handleReject(item.id);
+            }
+            break;
           }
-          break;
-        }
-        case 'COPY_APPROVAL': {
-          const item = approvals.find((a) => a.id === selectedApprovalId) || pendingApprovals[0];
-          await handleCopyApproval(item);
-          break;
-        }
-        case 'PROPOSE_NEW_MODULE':
-          await proposeNewModule(action.request, action.coords, action.size, action.placementDesc);
-          break;
-        case 'PROPOSE_MODULE_EDIT': {
-          const mod = learnedModules.find((m) => m.id === action.moduleId);
-          if (mod) {
-            const { updatedModule, summary } = applyNaturalEditToModule(mod, action.instruction);
-            proposeModuleEdit(mod, updatedModule.code, summary);
+          case 'COPY_APPROVAL': {
+            const item = approvals.find((a) => a.id === selectedApprovalId) || pendingApprovals[0];
+            await handleCopyApproval(item);
+            break;
           }
-          break;
+          case 'PROPOSE_NEW_MODULE':
+            await proposeNewModule(action.request, action.coords, action.size, action.placementDesc);
+            break;
+          case 'PROPOSE_MODULE_EDIT': {
+            const mod = learnedModules.find((m) => m.id === action.moduleId);
+            if (mod) {
+              const { updatedModule, summary } = applyNaturalEditToModule(mod, action.instruction);
+              proposeModuleEdit(mod, updatedModule.code, summary);
+            }
+            break;
+          }
+          case 'OPEN_LEARNED_MODULE': {
+            const mod = learnedModules.find((m) => m.id === action.moduleId);
+            if (mod) mountModuleCard(mod, action.coords, action.size);
+            pushMessage(reply);
+            break;
+          }
+          case 'UPDATE_CARD':
+            zCounterRef.current += 1;
+            updateCard(action.cardId, { ...action.patch, z: zCounterRef.current });
+            flashHighlight(action.cardId);
+            pushMessage(reply);
+            break;
+          case 'CLOSE_CARD':
+            closeCard(action.cardId);
+            pushMessage(reply);
+            break;
+          case 'RESET_LAYOUT':
+            setCards(DEFAULT_CARD_LAYOUTS);
+            setSelectedPartId(null);
+            setResetOrbitSignal((n) => n + 1);
+            pushMessage(reply);
+            break;
+          case 'CLEAR_CARDS':
+            setCards((prev) => prev.map((c) => ({ ...c, isOpen: false })));
+            pushMessage(reply);
+            break;
+          case 'TOGGLE_AWAY':
+            await handleToggleAway(action.value);
+            break;
+          case 'ADD_TASK':
+            handleAddTask(action.title);
+            updateCard('tasks', { isOpen: true, isMinimized: false });
+            flashHighlight('tasks');
+            pushMessage(reply);
+            break;
+          case 'ADD_LEAD':
+            handleAddLead(action.name);
+            updateCard('leads', { isOpen: true, isMinimized: false });
+            flashHighlight('leads');
+            pushMessage(reply);
+            break;
+          case 'CREATE_DRAFT_APPROVAL': {
+            const newApr = {
+              id: `apr-${Date.now()}`,
+              title: `Draft — ${action.topic}`,
+              shortHeading: `Draft — ${action.topic}`,
+              subtitle: 'Queued by ULTRON • Needs OK',
+              type: 'post',
+              channel: 'Draft Only (External Locked)',
+              risk: 'Medium • Approval Required',
+              project: 'ProjectX',
+              createdAt: getTimeIST(),
+              status: 'pending',
+              draft: `Draft created for: ${action.topic}\n\nNote: Zero auto-send enabled.`,
+            };
+            setApprovals((prev) => [newApr, ...prev]);
+            pushActivity(`Draft queued — ${action.topic}`, 'orange');
+            pushMessage(reply, { reviewApprovalId: newApr.id });
+            break;
+          }
+          default:
+            pushMessage(reply, link ? { link } : undefined);
+            break;
         }
-        case 'OPEN_LEARNED_MODULE': {
-          const mod = learnedModules.find((m) => m.id === action.moduleId);
-          if (mod) mountModuleCard(mod, action.coords, action.size);
-          showReply(reply);
-          break;
-        }
-        case 'UPDATE_CARD':
-          zCounterRef.current += 1;
-          updateCard(action.cardId, { ...action.patch, z: zCounterRef.current });
-          flashHighlight(action.cardId);
-          showReply(reply);
-          break;
-        case 'CLOSE_CARD':
-          closeCard(action.cardId);
-          showReply(reply);
-          break;
-        case 'RESET_LAYOUT':
-          setCards(DEFAULT_CARD_LAYOUTS);
-          setSelectedPartId(null);
-          setResetOrbitSignal((n) => n + 1);
-          showReply(reply);
-          break;
-        case 'CLEAR_CARDS':
-          setCards((prev) => prev.map((c) => ({ ...c, isOpen: false })));
-          showReply(reply);
-          break;
-        case 'TOGGLE_AWAY':
-          await handleToggleAway(action.value);
-          break;
-        case 'ADD_TASK':
-          handleAddTask(action.title);
-          updateCard('tasks', { isOpen: true, isMinimized: false });
-          flashHighlight('tasks');
-          showReply(reply);
-          break;
-        case 'ADD_LEAD':
-          handleAddLead(action.name);
-          updateCard('leads', { isOpen: true, isMinimized: false });
-          flashHighlight('leads');
-          showReply(reply);
-          break;
-        case 'CREATE_DRAFT_APPROVAL': {
-          const newApr = {
-            id: `apr-${Date.now()}`,
-            title: `Draft — ${action.topic}`,
-            shortHeading: `Draft — ${action.topic}`,
-            subtitle: 'Queued by ULTRON • Needs OK',
-            type: 'post',
-            channel: 'Draft Only (External Locked)',
-            risk: 'Medium • Approval Required',
-            project: 'ProjectX',
-            createdAt: getTimeIST(),
-            status: 'pending',
-            draft: `Draft created for: ${action.topic}\n\nNote: Zero auto-send enabled.`,
-          };
-          setApprovals((prev) => [newApr, ...prev]);
-          pushActivity(`Draft queued — ${action.topic}`, 'orange');
-          showReply(reply, newApr.id);
-          break;
-        }
-        default:
-          showReply(reply);
-          break;
+        return;
       }
 
-      setMessages((prev) => [
-        ...prev.slice(-19),
-        { id: `a-${Date.now()}`, role: 'ultron', time: getTimeIST(), text: reply },
-      ]);
+      // Conversational message (action === 'NONE'):
+      // If link launcher (like YouTube), show immediately!
+      if (link) {
+        pushMessage(reply, { link });
+        return;
+      }
+
+      // Otherwise try REAL Phase 9 AI Brain backend first (if reachable/CORS allowed)!
+      if (aiOnline) {
+        setIsThinking(true);
+        const live = await sendChatMessage(clean, { awayMode, pendingCount: pendingApprovals.length });
+        setIsThinking(false);
+        if (live?.reply) {
+          pushMessage(live.reply);
+          return;
+        }
+      }
+
+      // Clean honest local fallback
+      pushMessage(reply);
     },
     [
+      aiOnline,
       approvals,
       awayMode,
       cards,
@@ -665,16 +681,15 @@ export default function App() {
       proposeModuleEdit,
       proposeNewModule,
       pushActivity,
+      pushMessage,
       selectedApprovalId,
-      showReply,
       updateCard,
     ]
   );
 
-  // Web Speech API Voice Input
   const toggleMic = useCallback(() => {
     if (!speechSupported) {
-      showReply('Mic speech recognition unsupported — typing dock use pannu Manova!');
+      pushMessage('Mic speech recognition unsupported — typing dock use pannu Manova.');
       return;
     }
     if (listening && recognitionRef.current) {
@@ -703,16 +718,16 @@ export default function App() {
       rec.onerror = () => {
         setListening(false);
         setEngineMode('watching');
-        showReply('Voice pickup miss aachu — retry mic or type pannu.');
+        pushMessage('Voice pickup miss aachu — retry mic or type pannu.');
       };
       rec.onend = () => setListening(false);
       recognitionRef.current = rec;
       rec.start();
     } catch {
       setListening(false);
-      showReply('Mic permission needed — browser settings check pannu.');
+      pushMessage('Mic permission needed — browser settings check pannu.');
     }
-  }, [executeCommand, listening, showReply, speechSupported]);
+  }, [executeCommand, listening, pushMessage, speechSupported]);
 
   useEffect(() => {
     const onKeyDown = (e) => {
@@ -829,7 +844,7 @@ export default function App() {
           body = (
             <BriefingCardBody
               briefing={INITIAL_BRIEFING}
-              onOpenTomorrow={() => proposeNewModule('tomorrow plan tracker', POSITION_SLOTS['top right'], { w: 22.8, h: 34 }, 'right')}
+              onOpenTomorrow={() => proposeNewModule('focus timer', POSITION_SLOTS['top right'], { w: 22.8, h: 34 }, 'right')}
             />
           );
           break;
@@ -866,11 +881,11 @@ export default function App() {
   const rpmTarget = awayMode ? 6200 : engineMode === 'executing' ? 5600 : engineMode === 'thinking' ? 4800 : engineMode === 'listening' ? 3800 : 2800;
   const dockStatus = listening
     ? 'ULTRON is listening'
-    : awayMode
-      ? 'Autonomous active'
-      : engineMode === 'executing'
-        ? 'Building workspace'
-        : 'ULTRON is thinking';
+    : isThinking
+      ? 'Calling live AI'
+      : awayMode
+        ? 'Autonomous active'
+        : '3D Core live';
 
   return (
     <div className="ultron-shell">
@@ -886,6 +901,7 @@ export default function App() {
         onToggleAway={() => handleToggleAway()}
       />
 
+      {/* Exact Approved Engine Cutaway + 60fps Mechanical Layer + 8 Touchable Anatomy Pins */}
       <EngineCore
         mode={engineMode}
         awayMode={awayMode}
@@ -922,14 +938,14 @@ export default function App() {
           onFocusEngine={() => {
             setCards((prev) => prev.map((c) => ({ ...c, isOpen: false })));
             setDrawerOpen(false);
-            showReply('Clean 3D engine core back.');
+            pushMessage('Clean 3D WebGL engine core back.');
           }}
           onResetLayout={() => {
             setCards(DEFAULT_CARD_LAYOUTS);
             setSelectedPartId(null);
             setResetOrbitSignal((n) => n + 1);
             setDrawerOpen(false);
-            showReply('Fresh clean 3D screen reset pannitten.');
+            pushMessage('Fresh clean 3D screen reset.');
           }}
           onClose={() => setDrawerOpen(false)}
         />
@@ -965,13 +981,6 @@ export default function App() {
         learnedCount={learnedModules.length}
         awayMode={awayMode}
         statusText={dockStatus}
-        lastReply={lastReply}
-        pendingReviewId={pendingReviewId}
-        onReviewPending={(aprId) => {
-          setOverlayOpen(true);
-          setSelectedApprovalId(aprId);
-          setPendingReviewId(null);
-        }}
         onQuickApprovals={() => {
           setOverlayOpen(true);
           setSelectedApprovalId(null);
@@ -989,6 +998,24 @@ export default function App() {
         onToggleAway={() => handleToggleAway()}
         onQuickSpawn={() => setDrawerOpen((v) => !v)}
         inputRef={inputRef}
+        chatFeedSlot={
+          <ChatFeed
+            messages={messages}
+            expanded={chatExpanded}
+            onToggleExpand={() => setChatExpanded((v) => !v)}
+            onClear={() =>
+              setMessages([
+                { id: `clr-${Date.now()}`, role: 'ultron', time: getTimeIST(), text: 'Chat cleared. Ready Manova.' },
+              ])
+            }
+            aiOnline={aiOnline}
+            isThinking={isThinking}
+            onReviewPending={(aprId) => {
+              setOverlayOpen(true);
+              setSelectedApprovalId(aprId);
+            }}
+          />
+        }
       />
     </div>
   );

@@ -20,7 +20,7 @@
 // code from scratch for *any* request!
 // ============================================================================
 
-export const MODULES_STORAGE_KEY = 'ultron_projectx_modules_v1';
+export const MODULES_STORAGE_KEY = 'ultron_projectx_modules_v2';
 
 const BASE_CSS = `
   :root {

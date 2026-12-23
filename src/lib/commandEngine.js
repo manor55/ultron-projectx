@@ -1,17 +1,15 @@
 // ============================================================================
-// ULTRON by ProjectX — Universal JARVIS Command Engine (English + Tanglish)
+// ULTRON by ProjectX — Smart Fuzzy Command Engine (English + Tanglish)
 // ----------------------------------------------------------------------------
-// Core principle: NO hardcoded "example" cards!
-//   1. Built-in OS cards: Approvals, Tasks, Learned Modules, Leads, Projects,
-//      Workers, Activity, Briefing, Chat.
-//   2. If Manova asks for something ALREADY LEARNED -> open immediately at
-//      the exact requested position ("left top", "down under tasks", etc.)
-//   3. If Manova asks to EDIT a learned module -> generate updated code &
-//      queue `module-edit` approval for OK!
-//   4. If Manova asks for ANYTHING NOT YET LEARNED (cricket score, F1 score,
-//      crypto chart, weather, currency, timer, calculator, habit tracker,
-//      literally anything!) -> ULTRON codes a brand-new sandboxed widget
-//      himself and queues it into Approvals to install & remember forever!
+// Fixes:
+//   1. Levenshtein fuzzy typo matching ("apprroval tab" -> Approvals,
+//      "taks" -> Tasks, "crickit" -> Cricket, "fi score" -> F1, etc.)
+//   2. NEVER spawns dumb "Tracked Count" cards for random Tanglish sentences
+//      or complaints ("na youtube panna sonna", "what happen")!
+//   3. Proper external link launcher for YouTube / Google / GitHub / etc.
+//   4. Relative spatial placement ("open tasks in left top",
+//      "show cricket score down under tasks").
+//   5. True 3D engine anatomy inspection ("show brain", "what is flywheel").
 // ============================================================================
 
 import { computeRelativePlacement, POSITION_SLOTS, SIZE_PRESETS } from '../data/cardDefaults';
@@ -19,16 +17,30 @@ import { ENGINE_PARTS } from '../components/EngineCore';
 import { findLearnedModule } from './moduleEngine';
 
 const CARD_ALIASES = [
-  { id: 'approvals', words: ['approval', 'approvals', 'approve'] },
-  { id: 'tasks', words: ['task', 'tasks', 'todo', 'to-do'] },
+  { id: 'approvals', words: ['approval', 'approvals', 'approve', 'aproval', 'apprroval', 'approvels'] },
+  { id: 'tasks', words: ['task', 'tasks', 'todo', 'to-do', 'taks'] },
   { id: 'learned', words: ['learned', 'modules', 'module', 'skills', 'skill', 'library'] },
   { id: 'leads', words: ['lead', 'leads', 'client', 'clients'] },
   { id: 'briefing', words: ['briefing', 'brief', 'summary', 'morning'] },
-  { id: 'projects', words: ['project', 'projects', 'workflow'] },
+  { id: 'projects', words: ['project', 'projects', 'workflow', 'proejcts'] },
   { id: 'workers', words: ['worker', 'workers', 'agent', 'agents', 'team'] },
   { id: 'activity', words: ['activity', 'log', 'logs', 'timeline'] },
-  { id: 'chat', words: ['chat', 'messages', 'conversation', 'talk'] },
+  { id: 'chat', words: ['chat', 'messages', 'message', 'msg', 'history', 'conversation'] },
 ];
+
+const EXTERNAL_SITES = [
+  { name: 'YouTube', url: 'https://www.youtube.com', words: ['youtube', 'utube', 'yt'] },
+  { name: 'Google', url: 'https://www.google.com', words: ['google', 'chrome'] },
+  { name: 'GitHub', url: 'https://github.com/manor55/ultron-projectx', words: ['github', 'git', 'repo'] },
+  { name: 'Gmail', url: 'https://mail.google.com', words: ['gmail', 'mail'] },
+  { name: 'LinkedIn', url: 'https://www.linkedin.com', words: ['linkedin'] },
+  { name: 'X / Twitter', url: 'https://x.com', words: ['twitter'] },
+  { name: 'WhatsApp Web', url: 'https://web.whatsapp.com', words: ['whatsapp'] },
+  { name: 'Cloudflare Pages', url: 'https://jarvis-p003.pages.dev', words: ['cloudflare', 'workflow'] },
+];
+
+const KNOWN_WIDGET_RE =
+  /\b(cricket|ipl|t20|odi|csk|rcb|mi|scoreboard|match\s+score|f1|fi\s+scorr?e|formula\s*1|grand\s+prix|verstappen|hamilton|norris|leclerc|tr+ad+ing|ch+a+rt|btc|bitcoin|eth|ethereum|sol|crypto|candlestick|nifty|stock|gold|weather|rain|temp|temperature|forecast|currency|usd|inr|eur|gbp|dollar|rupee|exchange|convert|timer|pomodoro|countdown|stopwatch|calc|calculator|world\s+clock|timezone)\b/i;
 
 const ORDINAL_MAP = [
   { idx: 0, words: ['first', '1st', 'one', '1', 'ondru', 'onnu', 'modhal'] },
@@ -37,17 +49,53 @@ const ORDINAL_MAP = [
   { idx: 3, words: ['fourth', '4th', 'four', '4', 'naalu', 'naangu'] },
 ];
 
+// Fast Levenshtein distance for typo tolerance (e.g. "apprroval" -> "approval")
+function editDist(a, b) {
+  if (Math.abs(a.length - b.length) > 3) return 99;
+  const dp = Array.from({ length: a.length + 1 }, (_, i) => [i]);
+  for (let j = 1; j <= b.length; j++) dp[0][j] = j;
+  for (let i = 1; i <= a.length; i++) {
+    for (let j = 1; j <= b.length; j++) {
+      dp[i][j] =
+        a[i - 1] === b[j - 1]
+          ? dp[i - 1][j - 1]
+          : 1 + Math.min(dp[i - 1][j], dp[i][j - 1], dp[i - 1][j - 1]);
+    }
+  }
+  return dp[a.length][b.length];
+}
+
+function fuzzyMatchWord(tokens, targets) {
+  for (const tok of tokens) {
+    if (tok.length < 3) continue;
+    for (const tgt of targets) {
+      if (tok === tgt) return true;
+      if (tgt.length >= 6 && editDist(tok, tgt) <= 2) return true;
+      if (tgt.length >= 5 && editDist(tok, tgt) <= 1) return true;
+    }
+  }
+  return false;
+}
+
 function findCardId(text, cards, excludeIds = []) {
   const lower = text.toLowerCase();
+  const tokens = lower.split(/[^a-z0-9]+/).filter(Boolean);
   for (const card of cards) {
     if (excludeIds.includes(card.id)) continue;
     if (card.type === 'module' && lower.includes(card.title.toLowerCase())) return card.id;
   }
   for (const alias of CARD_ALIASES) {
     if (excludeIds.includes(alias.id)) continue;
-    if (alias.words.some((w) => new RegExp(`\\b${w.replace(/\s+/g, '\\s+')}\\b`, 'i').test(lower))) {
-      return alias.id;
-    }
+    if (fuzzyMatchWord(tokens, alias.words)) return alias.id;
+  }
+  return null;
+}
+
+function findExternalSite(text) {
+  const lower = text.toLowerCase();
+  const tokens = lower.split(/[^a-z0-9]+/).filter(Boolean);
+  for (const site of EXTERNAL_SITES) {
+    if (fuzzyMatchWord(tokens, site.words)) return site;
   }
   return null;
 }
@@ -140,22 +188,22 @@ export function parseUltronCommand(rawText, ctx) {
   if (/(\.env|system32|\/etc\/|secret|api[_\s]?key|password|rm\s+-rf|delete\s+system|blocked\s+folder)/i.test(lower)) {
     return {
       action: { type: 'SELECT_PART', partId: 'monitor' },
-      reply: 'Denied Manova. Blocked folder & secrets locked — Health Shield active.',
+      reply: 'Denied Manova. Blocked folders & secrets hard-locked — Health Shield active.',
       engineMode: 'watching',
     };
   }
   if (/send\s+(email|mail|whatsapp|message|post)\s*(now|directly|without)/i.test(lower) || /auto\s*send/i.test(lower)) {
     return {
       action: { type: 'OPEN_OVERLAY' },
-      reply: 'External send locked! Un OK illama onnum pogadhu. Approvals open pannitten.',
+      reply: 'External send locked! Un OK illama onnum pogadhu. Pending Approvals open pannitten.',
       engineMode: 'watching',
     };
   }
 
-  // 2. CLOSE command
+  // 2. CLOSE commands
   if (/^(close|moodu|back|exit|cancel|dismiss)\b/i.test(lower)) {
     if (/\ball\b/i.test(lower)) {
-      return { action: { type: 'CLEAR_CARDS' }, reply: 'Ella cards close pannitten. Pure 3D core back.', engineMode: 'watching' };
+      return { action: { type: 'CLEAR_CARDS' }, reply: 'Ella cards close pannitten. Clean 3D engine back.', engineMode: 'watching' };
     }
     const specificCard = findCardId(lower, cards);
     if (specificCard && !lower.includes('overlay') && !lower.includes('panel') && !lower.includes('approval')) {
@@ -164,13 +212,10 @@ export function parseUltronCommand(rawText, ctx) {
     if (overlayOpen || selectedApprovalId) {
       return { action: { type: 'CLOSE_OVERLAY' }, reply: 'Close pannitten. 3D engine back.', engineMode: 'watching' };
     }
-    if (specificCard) {
-      return { action: { type: 'CLOSE_CARD', cardId: specificCard }, reply: `${specificCard} close pannitten.`, engineMode: 'watching' };
-    }
     return { action: { type: 'CLOSE_TOP_OR_OVERLAY' }, reply: 'Active panel close pannitten.', engineMode: 'watching' };
   }
 
-  // 3. 3D Engine Reset / Anatomy Part Inspection
+  // 3. 3D Engine reset / part inspection
   if (/(reset\s+3d|reset\s+engine|reset\s+view|center\s+engine)/i.test(lower)) {
     return { action: { type: 'RESET_3D' }, reply: '3D engine view centered Manova.', engineMode: 'watching' };
   }
@@ -184,33 +229,33 @@ export function parseUltronCommand(rawText, ctx) {
     }
   }
 
-  // 4. APPROVAL OVERLAY actions
-  if (/(show|open|view|list)\s+(pending\s+)?approvals?/i.test(lower) || lower === 'pending approvals' || lower === 'approvals') {
+  // 4. External Site Launchers (YouTube, Google, GitHub, Gmail, WhatsApp Web, etc.)
+  // NEVER spawn a dumb "Tracked Count" card for "open youtube" or "na youtube panna sonna"!
+  const extSite = findExternalSite(text);
+  if (extSite) {
+    const complained = /(sonna|panna|didn'?t|not\s+open|why|what\s+happen|varala|aachu)/i.test(lower);
     return {
-      action: { type: 'OPEN_OVERLAY' },
-      reply: `${pendingApprovals.length} pending approvals ready. "first approval" nu sollu or tap pannu.`,
-      engineMode: 'thinking',
+      action: { type: 'NONE' },
+      reply: complained
+        ? `Sorry Manova — browser security restricts auto-opening tabs without a direct tap. Click below to open ${extSite.name}!`
+        : `Ready Manova — tap below to open ${extSite.name} safely in a new tab.`,
+      link: { label: `Open ${extSite.name}`, url: extSite.url },
+      engineMode: 'watching',
     };
   }
+
+  // 5. APPROVAL OVERLAY actions
   if (lower.includes('copy') && (overlayOpen || selectedApprovalId || lower.includes('draft') || lower.includes('code'))) {
     return { action: { type: 'COPY_APPROVAL' }, reply: 'Copied to clipboard Manova.', engineMode: 'watching' };
   }
   if (/\b(approve|install|ok\s+sollu|accept)\b/i.test(lower) && !lower.includes('move')) {
     const idx = findOrdinal(lower);
     if (idx >= 0 || selectedApprovalId || overlayOpen || lower.includes('install')) {
-      return {
-        action: { type: 'DECIDE_APPROVAL', decision: 'approved', index: idx },
-        reply: 'Approved! Executing safely inside sandbox.',
-        engineMode: 'executing',
-      };
+      return { action: { type: 'DECIDE_APPROVAL', decision: 'approved', index: idx }, reply: 'Approved! Executing safely inside sandbox.', engineMode: 'executing' };
     }
   }
   if (/\b(reject|decline|drop)\b/i.test(lower) && (overlayOpen || selectedApprovalId || findOrdinal(lower) >= 0)) {
-    return {
-      action: { type: 'DECIDE_APPROVAL', decision: 'rejected', index: findOrdinal(lower) },
-      reply: 'Reject pannitten Manova. Safe ah stop achu.',
-      engineMode: 'watching',
-    };
+    return { action: { type: 'DECIDE_APPROVAL', decision: 'rejected', index: findOrdinal(lower) }, reply: 'Reject pannitten Manova.', engineMode: 'watching' };
   }
   if (
     (overlayOpen || lower.includes('approval')) &&
@@ -219,27 +264,61 @@ export function parseUltronCommand(rawText, ctx) {
   ) {
     const idx = findOrdinal(lower);
     if (idx < pendingApprovals.length) {
+      return { action: { type: 'SELECT_APPROVAL_INDEX', index: idx }, reply: `Approval #${idx + 1} full detail open. Approve, Reject, or Copy pannalaam.`, engineMode: 'thinking' };
+    }
+  }
+
+  // Strip relative placement anchor phrases before extracting subject card
+  const subjectText = text
+    .replace(/\b(?:down\s+under|under|nderr?|below|beneath|keela|above|over|top\s+of|mela|right\s+of|next\s+to|beside|after|left\s+of|before)\s+(?:the\s+)?[a-z0-9\s]+$/i, '')
+    .trim();
+
+  // 6. Fuzzy Built-In Core Cards ("apprroval tab" -> Approvals!, "open tasks in left top" -> Tasks!)
+  const builtinId = findCardId(subjectText, cards);
+  const isOpenMove = /(open|show|display|create|make|build|add|spawn|new|move|shift|put|place|tab|card|kaatu|vachu)/i.test(lower);
+
+  if (builtinId) {
+    if (builtinId === 'approvals' && !/(move|left|right|top|bottom|under|above|big|small)/i.test(lower)) {
       return {
-        action: { type: 'SELECT_APPROVAL_INDEX', index: idx },
-        reply: `Approval #${idx + 1} full detail open. Approve, Reject, or Copy pannalaam.`,
+        action: { type: 'OPEN_OVERLAY' },
+        reply: `${pendingApprovals.length} pending approvals ready. "first approval" nu sollu or tap pannu.`,
         engineMode: 'thinking',
+      };
+    }
+    if (isOpenMove || text.split(/\s+/).length <= 3) {
+      const existingCard = cards.find((c) => c.id === builtinId);
+      const size = findSize(subjectText);
+      const { coords, desc } = resolvePlacement(text, cards, builtinId, size?.w || existingCard?.w || 22.5, size?.h || existingCard?.h || 32);
+      return {
+        action: {
+          type: 'UPDATE_CARD',
+          cardId: builtinId,
+          patch: {
+            isOpen: true,
+            isMinimized: false,
+            ...(coords ? { x: coords.x, y: coords.y } : {}),
+            ...(size ? { w: size.w, h: size.h } : {}),
+          },
+        },
+        reply: desc ? `${existingCard?.title || builtinId} ${desc} la open pannitten!` : `${existingCard?.title || builtinId} open pannitten!`,
+        engineMode: 'executing',
       };
     }
   }
 
-  // 5. SELF-EDIT an already learned module ("edit cricket card make green", "change F1 card add note ...")
+  // 7. Self-edit an existing learned module
   if (/^(edit|modify|update|change|customize)\b/i.test(lower)) {
     const targetMod = findLearnedModule(text, learnedModules);
     if (targetMod) {
       return {
         action: { type: 'PROPOSE_MODULE_EDIT', moduleId: targetMod.id, instruction: text },
-        reply: `Edited "${targetMod.name}" code! Approval review la check panni OK sollu.`,
+        reply: `Edited "${targetMod.name}" code! Review & Install tap pannu.`,
         engineMode: 'thinking',
       };
     }
   }
 
-  // 6. Task / Lead / Draft tool commands
+  // 8. Real Tool Shortcuts
   const taskMatch = text.match(/^(?:add|create|new)\s+task[:\s]+(.+)/i);
   if (taskMatch) {
     return { action: { type: 'ADD_TASK', title: taskMatch[1].trim() }, reply: `Task add pannitten: "${taskMatch[1].trim()}".`, engineMode: 'executing' };
@@ -250,10 +329,10 @@ export function parseUltronCommand(rawText, ctx) {
   }
   const draftMatch = text.match(/^draft\s+(.+)/i);
   if (draftMatch) {
-    return { action: { type: 'CREATE_DRAFT_APPROVAL', topic: draftMatch[1].trim() }, reply: `Draft queued inside Approvals: "${draftMatch[1].trim()}".`, engineMode: 'thinking' };
+    return { action: { type: 'CREATE_DRAFT_APPROVAL', topic: draftMatch[1].trim() }, reply: `Draft queued in Approvals: "${draftMatch[1].trim()}".`, engineMode: 'thinking' };
   }
 
-  // 7. Reset / Clear / Autonomous mode
+  // 9. Screen cleanup / autonomous mode
   if (/(focus\s+engine|clear\s+screen|hide\s+all|engine\s+only|clean\s+screen)/i.test(lower)) {
     return { action: { type: 'CLEAR_CARDS' }, reply: 'Clean 3D engine core back Manova.', engineMode: 'watching' };
   }
@@ -267,77 +346,25 @@ export function parseUltronCommand(rawText, ctx) {
     return { action: { type: 'TOGGLE_AWAY', value: false }, reply: 'Standing by Manova across all projects.', engineMode: 'watching' };
   }
 
-  // Strip relative placement anchor phrases ("down under tasks", "right of leads", etc.)
-  // BEFORE extracting the subject card so "tasks" isn't mistaken for the card to move!
-  const subjectText = text
-    .replace(/\b(?:down\s+under|under|nderr?|below|beneath|keela|above|over|top\s+of|mela|right\s+of|next\s+to|beside|after|left\s+of|before)\s+(?:the\s+)?[a-z0-9\s]+$/i, '')
-    .trim();
-
-  // 8. Check Built-In Core Cards FIRST (Approvals, Tasks, Learned, Leads, Projects, Workers, Activity, Briefing, Chat)
-  const builtinId = findCardId(subjectText, cards);
-  const isOpenMove = /(open|show|display|create|make|build|add|spawn|new|move|shift|put|place|kaatu|vachu)/i.test(lower);
-
-  if (builtinId && isOpenMove) {
-    const existingCard = cards.find((c) => c.id === builtinId);
-    const size = findSize(subjectText);
-    const { coords, desc } = resolvePlacement(text, cards, builtinId, size?.w || existingCard?.w || 22.5, size?.h || existingCard?.h || 32);
-    return {
-      action: {
-        type: 'UPDATE_CARD',
-        cardId: builtinId,
-        patch: {
-          isOpen: true,
-          isMinimized: false,
-          ...(coords ? { x: coords.x, y: coords.y } : {}),
-          ...(size ? { w: size.w, h: size.h } : {}),
-        },
-      },
-      reply: desc ? `${existingCard?.title || builtinId} ${desc} la open pannitten!` : `${existingCard?.title || builtinId} open pannitten!`,
-      engineMode: 'executing',
-    };
-  }
-
-  // 9. Resize / Minimize existing card
-  if (/(resize|big|large|small|compact|expand|shrink|perusu|chinna|minimize)\b/i.test(lower) && builtinId) {
-    if (lower.includes('minimize')) {
-      return { action: { type: 'UPDATE_CARD', cardId: builtinId, patch: { isMinimized: true, isOpen: true } }, reply: `${builtinId} minimize pannitten.`, engineMode: 'watching' };
-    }
-    const size = findSize(subjectText) || { name: 'big', ...SIZE_PRESETS.big };
-    return {
-      action: { type: 'UPDATE_CARD', cardId: builtinId, patch: { isOpen: true, isMinimized: false, w: size.w, h: size.h } },
-      reply: `${builtinId} ${size.name} size pannitten!`,
-      engineMode: 'executing',
-    };
-  }
-
-  // 10. Check ALREADY-LEARNED dynamic modules!
+  // 10. Check already-learned dynamic modules
   const existingMod = findLearnedModule(subjectText, learnedModules);
   if (existingMod && isOpenMove) {
     const size = findSize(subjectText);
     const { coords, desc } = resolvePlacement(text, cards, existingMod.id, size?.w || 22.8, size?.h || 37);
     return {
-      action: {
-        type: 'OPEN_LEARNED_MODULE',
-        moduleId: existingMod.id,
-        coords,
-        size,
-      },
-      reply: desc
-        ? `Already learned! "${existingMod.name}" ${desc} la open pannitten.`
-        : `Already learned! "${existingMod.name}" open pannitten.`,
+      action: { type: 'OPEN_LEARNED_MODULE', moduleId: existingMod.id, coords, size },
+      reply: desc ? `"${existingMod.name}" ${desc} la open pannitten.` : `"${existingMod.name}" open pannitten.`,
       engineMode: 'executing',
     };
   }
 
-  // 11. UNIVERSAL SELF-CODING! User asked for something ULTRON doesn't have yet
-  // (e.g., "show cricket score down under tasks", "F1 score right", "weather",
-  // "live trading chart", "currency converter", "timer", "calculator", ANYTHING!)
-  const wantsNewCapability =
-    isOpenMove ||
-    /(cricket|ipl|f1|fi\s+scorr?e|formula|trading|chart|crypto|btc|eth|weather|currency|timer|pomodoro|calc|clock|score|tracker|widget|game|news|counter|board)/i.test(lower);
-
-  if (wantsNewCapability && !/(vanakkam|hi\b|hello|who\s+are\s+you)/i.test(lower)) {
-    const size = findSize(text);
+  // 11. Self-Coding Module Builder — STRICT guard!
+  // ONLY build a new widget when user asks for a KNOWN widget type (Cricket, F1,
+  // Crypto/Trading, Weather, Currency, Timer, Calculator, World Clock) OR explicitly
+  // writes "build/code/create widget <name>". NEVER turn random Tanglish chats into fake counters!
+  const explicitWidgetBuild = /\b(build|code|create|make)\s+(?:a\s+|me\s+)?(?:new\s+)?[a-z0-9\s]{2,22}\s+(widget|module|tracker|counter|calculator|timer|board)\b/i.test(text);
+  if (KNOWN_WIDGET_RE.test(subjectText) || explicitWidgetBuild) {
+    const size = findSize(subjectText);
     const { coords, desc } = resolvePlacement(text, cards, 'pending-new-module', size?.w || 22.8, size?.h || 37);
     return {
       action: {
@@ -347,38 +374,45 @@ export function parseUltronCommand(rawText, ctx) {
         size: size || { w: 22.8, h: 37 },
         placementDesc: desc || 'right',
       },
-      reply: `I don't have that yet — naan code ezhudhitten! Review & Install tap pannu (${desc || 'ready'}).`,
+      reply: `New widget code ezhudhitten! Review & Install tap pannu (${desc || 'ready'}).`,
       engineMode: 'thinking',
     };
   }
 
-  // 12. Soul / Tanglish Greetings & Fallback
+  // 12. Honest Tanglish & Conversational Replies (NO fake cards!)
+  if (/(what\s+happen|enna\s+aachu|why\s+not|varala|not\s+work|reply\s+varala|didnt\s+work)/i.test(lower)) {
+    return {
+      action: { type: 'NONE' },
+      reply: 'Sorry Manova! Render backend CORS allows jarvis-p003.pages.dev (not github.io yet), so I answered locally. Add github.io to Render CORS or switch to Cloudflare Pages for full Phase 9 AI!',
+      engineMode: 'watching',
+    };
+  }
   if (/(vanakkam|hi\b|hello|hey|morning|ultron|jarvis)/i.test(lower)) {
     return {
       action: { type: 'NONE' },
-      reply: `Vanakkam Manova! ${awayMode ? 'Autonomous active.' : '24/7 ready.'} Ask for anything — I'll open it or code it myself!`,
+      reply: `Vanakkam Manova! ${awayMode ? 'Autonomous active.' : '3D Core ready.'} Try "open tasks in left top", "show cricket score down under tasks", or drag the 3D engine 360°!`,
       engineMode: 'thinking',
     };
   }
   if (/(who\s+are\s+you|enna\s+nee|about)/i.test(lower)) {
     return {
       action: { type: 'SELECT_PART', partId: 'power' },
-      reply: 'Naan ULTRON by ProjectX — un JARVIS partner. Theriyadha skill kooda code ezhudhi, un approval oda learn pannuven!',
+      reply: 'Naan ULTRON by ProjectX. Real 3D WebGL core + visible chat + sandboxed module builder. Approvals locked until you say OK.',
       engineMode: 'thinking',
     };
   }
   if (/(status|update|enna\s+plan|brief)/i.test(lower)) {
     return {
-      action: { type: 'UPDATE_CARD', cardId: 'briefing', patch: { isOpen: true, isMinimized: false } },
-      reply: `24/7 nominal · ${learnedModules.length} learned modules · ${pendingApprovals.length} approvals waiting.`,
+      action: { type: 'NONE' },
+      reply: `3D Core nominal · ${pendingApprovals.length} approvals waiting · ${learnedModules.length} learned modules.`,
       engineMode: 'thinking',
     };
   }
 
-  // Default: offer to code it as a new module!
+  // Clean honest fallback — NO fake counter widget!
   return {
     action: { type: 'NONE' },
-    reply: `Try "show ${text.slice(0, 24)}" — theriyala na naane code ezhudhi approval ku anuppen!`,
+    reply: `I heard: "${text}". For full free-form Tanglish AI chat, connect via jarvis-p003.pages.dev (or add this domain to Render CORS). Right now I can open core cards, sites like YouTube, or build Cricket / F1 / Crypto / Weather / Timer / Calc widgets!`,
     engineMode: 'thinking',
   };
 }
