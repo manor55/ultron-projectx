@@ -81,7 +81,7 @@ export const DEFAULT_CARD_LAYOUTS = [
   {
     id: 'activity',
     type: 'activity',
-    title: 'Activity',
+    title: 'Ultron PC Logs',
     isOpen: false,
     isMinimized: false,
     x: 76,
