@@ -117,8 +117,10 @@ function findCardId(text, cards, learnedModules = [], excludeIds = [], preferOpe
 
 function findExternalSite(text) {
   const lower = text.toLowerCase();
+  const isSendEmail = lower.includes('send') && (lower.includes('email') || lower.includes(' mail'));
   const tokens = lower.split(/[^a-z0-9]+/).filter(Boolean);
   for (const site of EXTERNAL_SITES) {
+    if (isSendEmail && site.name === "Gmail") continue;
     if (fuzzyMatchWord(tokens, site.words)) return site;
   }
   return null;
