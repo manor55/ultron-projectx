@@ -480,7 +480,7 @@ export function parseUltronCommand(rawText, ctx) {
   if (/(what\s+can\s+you\s+do|help|commands|enna\s+mudiyum)/i.test(lower)) {
     return {
       action: { type: 'NONE' },
-      reply: 'Open/move/close cards (Tasks, Leads, Approvals), build sandboxed modules (Cricket, F1, Vodafone Idea, BTC, Weather, Timer, Calc), launch sites (YouTube), and inspect my 3D engine parts. Tap "Connect AI" above for free-form LLM reasoning.',
+      reply: 'Open/move/close cards (Tasks, Leads, Approvals), build sandboxed modules (Cricket, F1, Vodafone Idea, BTC, Weather, Timer, Calc), launch sites (YouTube), and inspect my 3D engine parts. Tap "Sign In" above for free-form LLM reasoning.',
       engineMode: 'thinking',
     };
   }
@@ -492,10 +492,10 @@ export function parseUltronCommand(rawText, ctx) {
     };
   }
 
-  // Concise honest fallback — points to the single Connect AI button instead of repeating paragraphs!
+  // Concise honest fallback — points to the single Sign In button instead of repeating paragraphs!
   return {
     action: { type: 'NONE' },
-    reply: `That needs the live AI brain connected — tap "Connect AI" in the chat bar above (free-form reasoning isn't active in local mode).`,
+    reply: `That needs the live AI brain connected — tap "Sign In" in the chat bar above (free-form reasoning isn't active in local mode).`,
     engineMode: 'watching',
   };
 }

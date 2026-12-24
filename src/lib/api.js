@@ -1,38 +1,25 @@
 // ============================================================================
-// ULTRON by ProjectX — Live Backend & Supabase Integration Adapter
+// ULTRON by ProjectX / P003 — Live Backend API Client (Render FastAPI v0.9.0)
 // ----------------------------------------------------------------------------
-// Verified LIVE FastAPI OpenAPI schema (https://jarvis-backend-wiod.onrender.com):
+// Uses canonical env var: VITE_API_URL (falls back to VITE_API_BASE_URL)
 //   GET  /health
-//   GET  /api/status            -> {"phase":9,"ai_enabled":true,"message":"AI brain connected."}
-//   POST /api/chat              -> REQUIRED: { project_id, conversation_id, message }
-//                                  AUTH:     Authorization: Bearer <supabase_jwt> (401 "Sign in first.")
-//   POST /api/autonomous/run    -> { mode }
+//   GET  /api/status         -> {"phase":9,"ai_enabled":true,"message":"AI brain connected."}
+//   POST /api/chat           -> { project_id, conversation_id, message } + Bearer JWT
+//   POST /api/autonomous/run -> { mode } + Bearer JWT
 //
-// CORS verified:
-//   - https://jarvis-p003.pages.dev -> ALLOWED (200)
-//   - https://manor55.github.io     -> Disallowed CORS origin (400)
+// AI Brain: Groq openai/gpt-oss-120b primary -> Gemini gemini-flash-latest fallback
+// Research: Tavily (server-side only — zero keys in frontend!)
 // ============================================================================
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL || 'https://jarvis-backend-wiod.onrender.com';
-const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || 'https://qigkmvwehyvwzkqvwyyt.supabase.co';
-const SESSION_KEY = 'ultron_supabase_session_v1';
+import { getActiveSession } from './supabase';
 
-export function getSavedSession() {
-  try {
-    const raw = localStorage.getItem(SESSION_KEY);
-    return raw ? JSON.parse(raw) : null;
-  } catch {
-    return null;
-  }
-}
+const API_BASE =
+  import.meta.env.VITE_API_URL ||
+  import.meta.env.VITE_API_BASE_URL ||
+  'https://jarvis-backend-wiod.onrender.com';
 
-export function saveSession(session) {
-  try {
-    if (session) localStorage.setItem(SESSION_KEY, JSON.stringify(session));
-    else localStorage.removeItem(SESSION_KEY);
-  } catch {
-    // ignore
-  }
+export function getApiBaseUrl() {
+  return API_BASE;
 }
 
 export function getConnectionDiagnostics() {
@@ -41,17 +28,16 @@ export function getConnectionDiagnostics() {
   const isGithubIo = origin.includes('manor55.github.io');
   return {
     apiBase: API_BASE,
-    supabaseUrl: SUPABASE_URL,
     origin,
     isPagesDev,
     isGithubIo,
     corsNote: isGithubIo
-      ? 'Render CORS blocks manor55.github.io (allows jarvis-p003.pages.dev).'
+      ? 'Render FRONTEND_ORIGINS currently allows https://jarvis-p003.pages.dev (not manor55.github.io).'
       : 'Origin ready for Render API.',
   };
 }
 
-export async function checkBackendHealth() {
+export async function checkBackendHealth(hasSession = false) {
   try {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 9000);
@@ -59,13 +45,10 @@ export async function checkBackendHealth() {
     clearTimeout(timer);
     if (!res.ok) return { ok: false, aiEnabled: false, state: 'offline', reason: `HTTP ${res.status}` };
     const data = await res.json();
-    const session = getSavedSession();
-    const hasAuth = Boolean(session?.accessToken && session?.projectId && session?.conversationId);
     return {
       ok: true,
       aiEnabled: Boolean(data.ai_enabled),
-      hasAuth,
-      state: data.ai_enabled ? (hasAuth ? 'live' : 'needs-auth') : 'offline',
+      state: data.ai_enabled ? (hasSession ? 'live' : 'needs-auth') : 'offline',
       data,
     };
   } catch {
@@ -74,52 +57,63 @@ export async function checkBackendHealth() {
       ok: false,
       aiEnabled: false,
       state: diag.isGithubIo ? 'cors-blocked' : 'offline',
-      reason: diag.isGithubIo ? 'CORS blocked on github.io' : 'Backend unreachable',
+      reason: diag.isGithubIo ? 'CORS blocked on manor55.github.io' : 'Backend unreachable',
     };
   }
 }
 
-export async function sendChatMessage(message) {
-  const session = getSavedSession();
-  if (!session?.accessToken || !session?.projectId || !session?.conversationId) {
+/**
+ * Calls the REAL live Phase 9 AI Brain (Groq openai/gpt-oss-120b primary /
+ * Gemini gemini-flash-latest fallback + Tavily research + memory tools).
+ */
+export async function sendChatMessage(message, { projectId, conversationId } = {}) {
+  const session = await getActiveSession();
+  if (!session?.access_token) {
     return { ok: false, reason: 'auth-required' };
   }
+  if (!projectId || !conversationId) {
+    return { ok: false, reason: 'missing-ids' };
+  }
+
   try {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 20000);
+    const timer = setTimeout(() => controller.abort(), 35000);
     const res = await fetch(`${API_BASE}/api/chat`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        Authorization: `Bearer ${session.accessToken}`,
+        Authorization: `Bearer ${session.access_token}`,
       },
       signal: controller.signal,
       body: JSON.stringify({
-        project_id: session.projectId,
-        conversation_id: session.conversationId,
+        project_id: projectId,
+        conversation_id: conversationId,
         message,
       }),
     });
     clearTimeout(timer);
     if (res.status === 401) return { ok: false, reason: 'auth-expired' };
-    if (!res.ok) return { ok: false, reason: `HTTP ${res.status}` };
+    if (!res.ok) {
+      const errText = await res.text().catch(() => '');
+      return { ok: false, reason: `HTTP ${res.status} ${errText.slice(0, 80)}` };
+    }
     const data = await res.json();
-    const reply = data?.reply || data?.message || data?.response || data?.content || null;
+    const reply = data?.reply || data?.message || data?.response || data?.assistant_message || data?.content || null;
     return reply ? { ok: true, reply: String(reply), raw: data } : { ok: false, reason: 'empty' };
-  } catch {
-    return { ok: false, reason: 'network' };
+  } catch (err) {
+    return { ok: false, reason: String(err?.name === 'AbortError' ? 'timeout' : err) };
   }
 }
 
-export async function triggerAutonomousRun() {
-  const session = getSavedSession();
+export async function triggerAutonomousRun(mode = 'manual') {
+  const session = await getActiveSession();
   try {
     const headers = { 'Content-Type': 'application/json' };
-    if (session?.accessToken) headers.Authorization = `Bearer ${session.accessToken}`;
+    if (session?.access_token) headers.Authorization = `Bearer ${session.access_token}`;
     const res = await fetch(`${API_BASE}/api/autonomous/run`, {
       method: 'POST',
       headers,
-      body: JSON.stringify({ mode: 'manual' }),
+      body: JSON.stringify({ mode }),
     });
     if (!res.ok) return { ok: false, mode: 'local' };
     return await res.json();
@@ -128,18 +122,18 @@ export async function triggerAutonomousRun() {
   }
 }
 
-export async function recordApprovalDecision(approvalId, decision) {
-  // INTEGRATION: Persist to Supabase `approvals` table once signed in
-  return { ok: true, id: approvalId, decision, externalSend: false };
-}
-
-export async function generateModuleWithAI(requestText, existingModule = null) {
+export async function generateModuleWithAI(requestText, { projectId, conversationId, existingModule = null } = {}) {
   const prompt = existingModule
-    ? `Modify this sandboxed HTML/CSS/JS widget safely according to: "${requestText}". Return ONLY valid self-contained HTML.\n\n${existingModule.code}`
-    : `Create a sleek black/white/orange interactive HTML/CSS/JS widget for: "${requestText}". Return ONLY valid self-contained HTML.`;
-  const res = await sendChatMessage(prompt);
-  if (res?.ok && typeof res.reply === 'string' && res.reply.includes('<html')) {
-    return { code: res.reply, name: requestText.slice(0, 28) };
+    ? `Modify this sandboxed HTML/CSS/JS widget safely according to: "${requestText}". Return ONLY valid self-contained <!doctype html> code with no parent DOM access, no cookies, no secrets.\n\n${existingModule.code}`
+    : `Build a sleek dark-obsidian black/white/orange interactive HTML/CSS/JS widget for: "${requestText}". Use keyless public CORS APIs if available or clean fallback demo data. Return ONLY valid self-contained <!doctype html> code with no parent DOM access, no cookies, no secrets.`;
+
+  const res = await sendChatMessage(prompt, { projectId, conversationId });
+  if (res?.ok && typeof res.reply === 'string') {
+    const fence = res.reply.match(/```html\s*([\s\S]*?)```/i);
+    const code = fence ? fence[1].trim() : res.reply.trim();
+    if (code.includes('<html') || code.includes('<!doctype') || code.includes('<div')) {
+      return { code, name: requestText.slice(0, 30) };
+    }
   }
   return null;
 }

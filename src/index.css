@@ -325,6 +325,14 @@ textarea:focus-visible {
   -webkit-backdrop-filter: blur(16px);
   font-size: 12px;
   font-weight: 500;
+  color: inherit;
+  cursor: pointer;
+  transition: border-color 0.18s ease, background 0.18s ease;
+}
+
+.owner-chip:hover {
+  border-color: rgba(255, 106, 26, 0.45);
+  background: rgba(22, 24, 31, 0.86);
 }
 
 .owner-avatar {
@@ -2921,4 +2929,27 @@ textarea:focus-visible {
 .webgl-engine-stage.docked-top {
   opacity: 0.48;
   transition: opacity 0.24s ease;
+}
+
+/* Invite-Only P003 Sign-In Fields */
+.auth-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.auth-field input {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  font-size: 13px;
+  color: var(--text-primary);
+  outline: none;
+  user-select: text;
+}
+
+.auth-field input:focus {
+  border-color: var(--accent-orange);
 }

@@ -7,6 +7,7 @@ import ApprovalsOverlay from './components/ApprovalsOverlay';
 import BottomDock from './components/BottomDock';
 import ChatFeed from './components/ChatFeed';
 import ModuleSandbox from './components/ModuleSandbox';
+import AuthGate from './components/AuthGate';
 import {
   ActivityCardBody,
   ApprovalsCardBody,
@@ -39,10 +40,18 @@ import {
 import {
   checkBackendHealth,
   generateModuleWithAI,
-  recordApprovalDecision,
   sendChatMessage,
   triggerAutonomousRun,
 } from './lib/api';
+import {
+  createSupabaseLead,
+  createSupabaseTask,
+  getActiveSession,
+  getSupabaseClient,
+  loadP003Workspace,
+  updateSupabaseApproval,
+  updateSupabaseTaskDone,
+} from './lib/supabase';
 
 const STORAGE_KEY = 'ultron_projectx_layout_v5';
 
@@ -91,7 +100,8 @@ export default function App() {
   const [approvals, setApprovals] = useState(INITIAL_APPROVALS);
   const [tasks, setTasks] = useState(INITIAL_TASKS);
   const [leads, setLeads] = useState(INITIAL_LEADS);
-  const [projects] = useState(INITIAL_PROJECTS);
+  const [projects, setProjects] = useState(INITIAL_PROJECTS);
+  const [briefing, setBriefing] = useState(INITIAL_BRIEFING);
   const [workers, setWorkers] = useState(INITIAL_WORKERS);
   const [activity, setActivity] = useState(INITIAL_ACTIVITY);
   const [messages, setMessages] = useState([
@@ -99,10 +109,13 @@ export default function App() {
       id: 'init-1',
       role: 'ultron',
       time: 'Live',
-      text: 'Vanakkam Manova! Free 3D ULTRON engine (.glb) live — drag for full 360° orbit, scroll to zoom, or tap any of the 8 glowing pins to inspect.',
+      text: 'Vanakkam Manova! 3D ULTRON engine (.glb) live. Sign in once (top-right) to keep your Groq/Gemini AI brain & P003 memory connected automatically.',
     },
   ]);
 
+  const [session, setSession] = useState(null);
+  const [projectId, setProjectId] = useState(null);
+  const [conversationId, setConversationId] = useState(null);
   const [aiState, setAiState] = useState('local'); // 'live' | 'needs-auth' | 'cors-blocked' | 'offline' | 'local'
   const [aiSetupOpen, setAiSetupOpen] = useState(false);
   const [isThinking, setIsThinking] = useState(false);
@@ -130,16 +143,48 @@ export default function App() {
     typeof window !== 'undefined' &&
     Boolean(window.SpeechRecognition || window.webkitSpeechRecognition);
 
-  // Probe live Render Phase 9 AI Backend on mount
+  const syncFromSupabase = useCallback(async (activeSession) => {
+    const health = await checkBackendHealth(Boolean(activeSession));
+    if (health?.state) setAiState(health.state);
+    if (!activeSession) return;
+
+    const ws = await loadP003Workspace(activeSession);
+    if (!ws) return;
+    if (ws.projectId) setProjectId(ws.projectId);
+    if (ws.conversationId) setConversationId(ws.conversationId);
+    if (ws.projects?.length) setProjects(ws.projects);
+    if (ws.messages?.length) setMessages(ws.messages);
+    if (ws.tasks) setTasks(ws.tasks);
+    if (ws.leads) setLeads(ws.leads);
+    if (ws.approvals) setApprovals(ws.approvals);
+    if (ws.activity?.length) setActivity(ws.activity);
+    if (ws.briefingBullets?.length) {
+      setBriefing((prev) => ({ ...prev, slot: 'P003 Live', bullets: ws.briefingBullets }));
+    }
+  }, []);
+
+  // Auto-restore persistent Supabase session & probe Render backend on mount
   useEffect(() => {
     let alive = true;
-    checkBackendHealth().then((res) => {
-      if (alive && res?.state) setAiState(res.state);
+    (async () => {
+      const existing = await getActiveSession();
+      if (!alive) return;
+      setSession(existing);
+      await syncFromSupabase(existing);
+    })();
+
+    const sb = getSupabaseClient();
+    const sub = sb?.auth?.onAuthStateChange((_ev, nextSession) => {
+      if (!alive) return;
+      setSession(nextSession);
+      syncFromSupabase(nextSession);
     });
+
     return () => {
       alive = false;
+      sub?.data?.subscription?.unsubscribe?.();
     };
-  }, []);
+  }, [syncFromSupabase]);
 
   useEffect(() => {
     try {
@@ -258,7 +303,7 @@ export default function App() {
       let mod = null;
       if (aiState === 'live') {
         try {
-          const aiRes = await generateModuleWithAI(requestText);
+          const aiRes = await generateModuleWithAI(requestText, { projectId, conversationId });
           if (aiRes && typeof aiRes.code === 'string' && scanModuleSafety(aiRes.code).safe) {
             mod = {
               id: `mod-ai-${Date.now()}`,
@@ -312,7 +357,7 @@ export default function App() {
         reviewApprovalId: aprId,
       });
     },
-    [aiState, pushActivity, pushMessage]
+    [aiState, conversationId, projectId, pushActivity, pushMessage]
   );
 
   const proposeModuleEdit = useCallback(
@@ -386,7 +431,9 @@ export default function App() {
     async (id) => {
       const target = approvals.find((a) => a.id === id);
       if (!target) return;
-      await recordApprovalDecision(id, 'approved');
+      if (session && !String(id).startsWith('apr-')) {
+        await updateSupabaseApproval(id, 'approved').catch(() => {});
+      }
       setApprovals((prev) => prev.map((a) => (a.id === id ? { ...a, status: 'approved' } : a)));
       setSelectedApprovalId(null);
 
@@ -407,20 +454,22 @@ export default function App() {
       setEngineMode('executing');
       setTimeout(() => setEngineMode('watching'), 1500);
     },
-    [approvals, mountModuleCard, pushActivity, pushMessage]
+    [approvals, mountModuleCard, pushActivity, pushMessage, session]
   );
 
   const handleReject = useCallback(
     async (id) => {
       const target = approvals.find((a) => a.id === id);
       if (!target) return;
-      await recordApprovalDecision(id, 'rejected');
+      if (session && !String(id).startsWith('apr-')) {
+        await updateSupabaseApproval(id, 'rejected').catch(() => {});
+      }
       setApprovals((prev) => prev.map((a) => (a.id === id ? { ...a, status: 'rejected' } : a)));
       setSelectedApprovalId(null);
       pushActivity(`Rejected — ${target.shortHeading}`, 'muted');
       pushMessage(`Rejected "${target.shortHeading}".`);
     },
-    [approvals, pushActivity, pushMessage]
+    [approvals, pushActivity, pushMessage, session]
   );
 
   const handleCopyApproval = useCallback(
@@ -455,26 +504,40 @@ export default function App() {
   );
 
   const handleAddTask = useCallback(
-    (title) => {
+    async (title) => {
+      const tempId = `tsk-${Date.now()}`;
       setTasks((prev) => [
-        { id: `tsk-${Date.now()}`, title, due: 'Today', tagType: 'orange', project: 'All Projects', done: false },
+        { id: tempId, title, due: 'Today', tagType: 'orange', project: session ? 'P003' : 'All Projects', done: false },
         ...prev,
       ]);
+      if (session && projectId) {
+        const created = await createSupabaseTask(title, projectId).catch(() => null);
+        if (created?.id) {
+          setTasks((prev) => prev.map((t) => (t.id === tempId ? { ...t, id: created.id } : t)));
+        }
+      }
       pushActivity(`Task added — ${title}`, 'blue');
     },
-    [pushActivity]
+    [projectId, pushActivity, session]
   );
 
   const handleAddLead = useCallback(
-    (name) => {
+    async (name) => {
       const initials = name.split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
+      const tempId = `ld-${Date.now()}`;
       setLeads((prev) => [
-        { id: `ld-${Date.now()}`, initials: initials || 'L', name, meta: 'Added via ULTRON', score: 78, status: 'orange' },
+        { id: tempId, initials: initials || 'L', name, meta: session ? 'Supabase P003' : 'Added via ULTRON', score: 78, status: 'orange' },
         ...prev,
       ]);
+      if (session && projectId) {
+        const created = await createSupabaseLead(name, projectId).catch(() => null);
+        if (created?.id) {
+          setLeads((prev) => prev.map((l) => (l.id === tempId ? { ...l, id: created.id } : l)));
+        }
+      }
       pushActivity(`Lead saved — ${name}`, 'green');
     },
-    [pushActivity]
+    [projectId, pushActivity, session]
   );
 
   const pendingApprovals = useMemo(() => approvals.filter((a) => a.status === 'pending'), [approvals]);
@@ -645,13 +708,26 @@ export default function App() {
         return;
       }
 
-      // Otherwise call REAL Phase 9 AI Brain backend when signed in & CORS allowed!
-      if (aiState === 'live') {
+      // Call REAL Phase 9 AI Brain backend (Groq openai/gpt-oss-120b -> Gemini fallback)!
+      if (aiState === 'live' && session) {
         setIsThinking(true);
-        const live = await sendChatMessage(clean);
+        const live = await sendChatMessage(clean, { projectId, conversationId });
         setIsThinking(false);
         if (live?.ok && live.reply) {
           pushMessage(live.reply);
+          return;
+        }
+        if (live?.reason === 'auth-expired') {
+          setAiState('needs-auth');
+          pushMessage('Session expired — sign in again (top-right) to resume live AI.');
+          return;
+        }
+        if (live?.reason === 'missing-ids') {
+          pushMessage('Signed in, but P003 project/conversation is still syncing (or blocked by RLS). Try again in a moment.');
+          return;
+        }
+        if (live?.reason) {
+          pushMessage(`Live AI returned an error (${live.reason}). Check Render CORS / backend status.`);
           return;
         }
       }
@@ -665,6 +741,7 @@ export default function App() {
       awayMode,
       cards,
       closeCard,
+      conversationId,
       drawerOpen,
       flashHighlight,
       handleAddLead,
@@ -677,11 +754,13 @@ export default function App() {
       mountModuleCard,
       overlayOpen,
       pendingApprovals,
+      projectId,
       proposeModuleEdit,
       proposeNewModule,
       pushActivity,
       pushMessage,
       selectedApprovalId,
+      session,
       updateCard,
     ]
   );
@@ -788,7 +867,18 @@ export default function App() {
           body = (
             <TasksCardBody
               tasks={tasks}
-              onToggleTask={(id) => setTasks((p) => p.map((t) => (t.id === id ? { ...t, done: !t.done } : t)))}
+              onToggleTask={(id) => {
+                setTasks((p) =>
+                  p.map((t) => {
+                    if (t.id !== id) return t;
+                    const nextDone = !t.done;
+                    if (session && !String(id).startsWith('tsk-')) {
+                      updateSupabaseTaskDone(id, nextDone).catch(() => {});
+                    }
+                    return { ...t, done: nextDone };
+                  })
+                );
+              }}
               onAddTask={handleAddTask}
             />
           );
@@ -842,7 +932,7 @@ export default function App() {
         case 'briefing':
           body = (
             <BriefingCardBody
-              briefing={INITIAL_BRIEFING}
+              briefing={briefing}
               onOpenTomorrow={() => proposeNewModule('focus timer', POSITION_SLOTS['top right'], { w: 22.8, h: 34 }, 'right')}
             />
           );
@@ -898,6 +988,8 @@ export default function App() {
           setSelectedApprovalId(null);
         }}
         onToggleAway={() => handleToggleAway()}
+        userEmail={session?.user?.email || null}
+        onOpenAuth={() => setAiSetupOpen(true)}
       />
 
       {/* Exact Approved Engine Cutaway + 60fps Mechanical Layer + 8 Touchable Anatomy Pins */}
@@ -967,51 +1059,25 @@ export default function App() {
       )}
 
       {aiSetupOpen && (
-        <div
-          className="approvals-overlay"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Connect Live AI Brain"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setAiSetupOpen(false);
+        <AuthGate
+          session={session}
+          aiState={aiState}
+          onSignedIn={async (newSession) => {
+            setSession(newSession);
+            setAiSetupOpen(false);
+            await syncFromSupabase(newSession);
+            pushMessage(`Connected as ${newSession.user?.email}. Session stays signed in automatically.`);
           }}
-        >
-          <div className="approval-detail-card" style={{ maxWidth: 520, gap: 12 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <div>
-                <div className="overlay-eyebrow">Verified Backend Diagnostics</div>
-                <h2 className="overlay-heading" style={{ fontSize: 21 }}>Connect Live Phase 9 AI Brain</h2>
-              </div>
-              <button type="button" className="overlay-close-btn" onClick={() => setAiSetupOpen(false)}>Close</button>
-            </div>
-
-            <div className="safety-banner" style={{ color: '#4ade80', borderColor: 'rgba(34,197,94,0.35)', background: 'rgba(34,197,94,0.1)' }}>
-              <span><strong>Backend Status:</strong> <code>jarvis-backend-wiod.onrender.com</code> v0.9.0 is ONLINE (<code>ai_enabled: true</code>).</span>
-            </div>
-
-            <div className="draft-box" style={{ fontSize: 12.5, lineHeight: 1.55 }}>
-              <strong>Why this page shows Local Rules right now:</strong>{'\n'}
-              1. <strong>CORS Origin:</strong> Render allows <code>https://jarvis-p003.pages.dev</code> (blocks <code>manor55.github.io</code>).{'\n'}
-              2. <strong>Auth Required (HTTP 401):</strong> <code>POST /api/chat</code> requires your invite-only Supabase JWT (<code>Authorization: Bearer &lt;token&gt;</code>).{'\n'}
-              3. <strong>Required Body:</strong> <code>{'{ project_id, conversation_id, message }'}</code> — already wired in <code>src/lib/api.js</code>.
-            </div>
-
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              <a
-                href="https://jarvis-p003.pages.dev"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="btn-primary-orange"
-                style={{ textDecoration: 'none', height: 38, fontSize: 12.5 }}
-              >
-                Open jarvis-p003.pages.dev ↗
-              </a>
-              <button type="button" className="btn-neutral-ghost" style={{ height: 38, fontSize: 12.5 }} onClick={() => setAiSetupOpen(false)}>
-                Keep Local Mode
-              </button>
-            </div>
-          </div>
-        </div>
+          onSignedOut={() => {
+            setSession(null);
+            setProjectId(null);
+            setConversationId(null);
+            setAiState('needs-auth');
+            setAiSetupOpen(false);
+            pushMessage('Signed out cleanly. Local mode active.');
+          }}
+          onClose={() => setAiSetupOpen(false)}
+        />
       )}
 
       <BottomDock

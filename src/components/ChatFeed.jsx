@@ -27,12 +27,12 @@ export default function ChatFeed({
   const visibleMessages = expanded ? messages : messages.slice(-2);
   const statusLabel =
     aiState === 'live'
-      ? 'LIVE AI • Phase 9 Connected'
+      ? 'LIVE AI • Groq / Gemini'
       : aiState === 'needs-auth'
-        ? 'Local Rules • Sign in for Live AI'
+        ? 'Sign in for Live AI'
         : aiState === 'cors-blocked'
-          ? 'Local Rules • Switch to pages.dev'
-          : 'Local Rules';
+          ? 'Local Mode • CORS Pending'
+          : 'Local Mode';
 
   return (
     <div className={`chat-feed-shell ${expanded ? 'expanded' : ''}`} aria-label="ULTRON Conversation">
@@ -45,7 +45,7 @@ export default function ChatFeed({
           {aiState !== 'live' && onOpenAiSetup && (
             <button type="button" id="connect-ai-btn" className="chat-mini-btn connect" onClick={onOpenAiSetup}>
               <Plug size={10} />
-              <span>Connect AI</span>
+              <span>Sign In</span>
             </button>
           )}
           <button type="button" className="chat-mini-btn" onClick={onToggleExpand} title={expanded ? 'Compact' : 'Expand history'}>

@@ -9,6 +9,8 @@ export default function TopBar({
   onToggleDrawer,
   onOpenApprovals,
   onToggleAway,
+  userEmail,
+  onOpenAuth,
 }) {
   const [nowStr, setNowStr] = useState('');
 
@@ -37,6 +39,10 @@ export default function TopBar({
     const id = setInterval(updateClock, 15000);
     return () => clearInterval(id);
   }, []);
+
+  const isPartner = userEmail?.toLowerCase() === 'santhiyaroser@gmail.com';
+  const displayName = isPartner ? 'Partner' : PROJECTX_META.owner;
+  const avatarLetter = isPartner ? 'P' : 'M';
 
   return (
     <header className="top-bar">
@@ -100,13 +106,23 @@ export default function TopBar({
           {pendingCount > 0 && <span className="notif-badge">{pendingCount}</span>}
         </button>
 
-        <div className="owner-chip" title="Owner: Manova • Invite-only with Partner">
-          <div className="owner-avatar">M</div>
-          <div className="owner-meta">
-            <span>{PROJECTX_META.owner}</span>
-            <span className="owner-role">Owner</span>
+        <button
+          type="button"
+          id="top-auth-btn"
+          className="owner-chip"
+          onClick={onOpenAuth}
+          title={userEmail ? `Signed in as ${userEmail}` : 'Sign in to P003 Live AI'}
+        >
+          <div className="owner-avatar" style={userEmail ? { boxShadow: '0 0 12px rgba(34,197,94,0.45)' } : undefined}>
+            {avatarLetter}
           </div>
-        </div>
+          <div className="owner-meta">
+            <span>{displayName}</span>
+            <span className="owner-role" style={userEmail ? { color: '#4ade80' } : undefined}>
+              {userEmail ? 'Connected' : 'Sign In'}
+            </span>
+          </div>
+        </button>
       </div>
     </header>
   );

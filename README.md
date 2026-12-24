@@ -15,14 +15,29 @@ A living, **self-coding & self-learning** AI partner interface built with **Reac
 - **Hard Human-in-the-Loop Safety**: Transparent Pending Approvals overlay (`"show pending approvals"` → `"first approval"` → **Approve / Reject / Copy** → `"close"`). Nothing is ever sent, posted, deployed, spent, or installed without Manova's OK.
 - **Short Tanglish Voice + Text Control**: Browser `SpeechRecognition` (`en-IN`) + optional `speechSynthesis` voice replies.
 
-## Integration Map (`VITE_MODE=live`)
+## Production Wiring (ULTRON by ProjectX / P003)
 
-Copy `.env.example` to `.env.local` (or set in Cloudflare Pages env settings — never commit real secrets):
+- **Frontend**: Cloudflare Pages `jarvis-p003` (`https://jarvis-p003.pages.dev`)
+- **Backend**: Render `jarvis-backend` (`https://jarvis-backend-wiod.onrender.com`, FastAPI v0.9.0)
+- **Supabase (Mumbai)**: Project `P003` (`https://qigkmvwehyvwzkqvwyyt.supabase.co`)
+- **AI Brain**: Groq `openai/gpt-oss-120b` primary → Gemini `gemini-flash-latest` fallback
+- **Research**: Tavily (server-side only)
+- **Autonomous Schedule**: GitHub Actions Mon–Fri `09:30 / 13:00 / 17:30 IST`
+- **Invite-Only Users**: Owner (`manovamano444@gmail.com`) & Partner (`santhiyaroser@gmail.com`)
+- **3D Engine**: Procedural `public/engine.glb` loaded via Three.js `GLTFLoader` + 360° `OrbitControls` + 8 projected anatomy pins
 
-- `VITE_API_BASE_URL=https://jarvis-backend-wiod.onrender.com` (`GET /health`, `GET /api/status`, `POST /api/chat`, `POST /api/autonomous/run`)
-- `VITE_SUPABASE_URL=https://qigkmvwehyvwzkqvwyyt.supabase.co` (public `VITE_SUPABASE_ANON_KEY` only — RLS protects all tables)
-- In live mode, `generateModuleWithAI()` in `src/lib/api.js` routes any arbitrary module/edit request through your FastAPI Groq/Gemini backend straight into the exact same Approval + Sandbox + Rollback pipeline.
+### Frontend Environment Variables (Public Only — Never Commit Secrets)
 
+Copy `.env.example` to `.env.local` for local dev, or set in Cloudflare Pages (`jarvis-p003` → Settings → Environment Variables):
+
+- `VITE_API_URL=https://jarvis-backend-wiod.onrender.com`
+- `VITE_SUPABASE_URL=https://qigkmvwehyvwzkqvwyyt.supabase.co`
+- `VITE_SUPABASE_ANON_KEY=<public anon key ONLY — RLS protects all tables>`
+
+Backend secrets (`SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `GROQ_API_KEY`, `GEMINI_API_KEY`, `TAVILY_API_KEY`, `FRONTEND_ORIGINS`) live strictly on Render / GitHub Actions. If serving from `https://manor55.github.io`, add it to Render `FRONTEND_ORIGINS`.
+
+> P003 synced tables: `profiles`, `projects`, `project_members`, `tasks`, `conversations`, `messages`, `memories`, `ai_usage`, `approvals`, `activity_log`, `comments` (briefing), `leads`.
+>
 > Note: PDF lists `https://workflowpr.online` (double-check DNS vs `workflowpro.online`).
 
 ## Run Locally
