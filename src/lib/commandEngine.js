@@ -32,7 +32,7 @@ const EXTERNAL_SITES = [
   { name: 'YouTube', url: 'https://www.youtube.com', words: ['youtube', 'utube', 'yt'] },
   { name: 'Google', url: 'https://www.google.com', words: ['google', 'chrome'] },
   { name: 'GitHub', url: 'https://github.com/manor55/ultron-projectx', words: ['github', 'git', 'repo'] },
-  { name: 'Gmail', url: 'https://mail.google.com', words: ['gmail', 'mail'] },
+  { name: 'Gmail', url: 'https://mail.google.com', words: ['gmail'] },
   { name: 'LinkedIn', url: 'https://www.linkedin.com', words: ['linkedin'] },
   { name: 'X / Twitter', url: 'https://x.com', words: ['twitter'] },
   { name: 'WhatsApp Web', url: 'https://web.whatsapp.com', words: ['whatsapp'] },
