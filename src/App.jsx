@@ -701,6 +701,17 @@ export default function App() {
         return;
       }
 
+      const tickM=clean.toLowerCase().match(/\b(un)?tick\b.*?(first|second|third|fourth|\d+)?/);
+      if(tickM && clean.toLowerCase().includes('task')){
+        const words={first:0,second:1,third:2,fourth:3};const n=/\b(\d+)\b/.test(clean)?parseInt(clean.match(/\b(\d+)\b/)[1]):1;
+        const start=words[tickM[2]]??0;const done=!tickM[1];
+        const targets=tasks.slice(start,start+n);
+        setTasks(prev=>prev.map(t=>targets.some(x=>x.id===t.id)?{...t,done}:t));
+        targets.forEach(t=>updateSupabaseTaskDone(t.id,done).catch(()=>{}));
+        updateCard('tasks',{isOpen:true,isMinimized:false});
+        pushMessage(done?`Ticked ${targets.length} task.`:`Unticked ${targets.length} task.`);
+        return;
+      }
       // Conversational message (action === 'NONE'):
       // If link launcher (like YouTube), show immediately!
       if (link) {
@@ -711,7 +722,7 @@ export default function App() {
       // Call REAL Phase 9 AI Brain backend (Groq openai/gpt-oss-120b -> Gemini fallback)!
       if (aiState === 'live' && session) {
         setIsThinking(true);
-        const live = await sendChatMessage(clean, { projectId, conversationId });
+        const live = await sendChatMessage(clean+'\n[SCREEN tasks='+tasks.map((t,i)=>(i+1)+'.'+t.title+' '+(t.done?'done':'todo')).join('; ')+' approvals='+approvals.length+']', { projectId, conversationId });
         setIsThinking(false);
         if (live?.ok && live.reply) {
           pushMessage(live.reply);
