@@ -554,6 +554,17 @@ export default function App() {
         { id: `u-${Date.now()}`, role: 'user', time: getTimeIST(), text: clean },
       ]);
 
+      const tickM=clean.toLowerCase().match(/\b(un)?tick\b.*?(first|second|third|fourth|\d+)?/);
+      if(tickM && clean.toLowerCase().includes('task')){
+        const words={first:0,second:1,third:2,fourth:3};const n=/\b(\d+)\b/.test(clean)?parseInt(clean.match(/\b(\d+)\b/)[1]):1;
+        const start=words[tickM[2]]??0;const done=!tickM[1];
+        const targets=tasks.slice(start,start+n);
+        setTasks(prev=>prev.map(t=>targets.some(x=>x.id===t.id)?{...t,done}:t));
+        targets.forEach(t=>updateSupabaseTaskDone(t.id,done).catch(()=>{}));
+        updateCard('tasks',{isOpen:true,isMinimized:false});
+        pushMessage(done?`Ticked ${targets.length} task.`:`Unticked ${targets.length} task.`);
+        return;
+      }
       const result = parseUltronCommand(clean, {
         cards,
         learnedModules,
@@ -701,17 +712,6 @@ export default function App() {
         return;
       }
 
-      const tickM=clean.toLowerCase().match(/\b(un)?tick\b.*?(first|second|third|fourth|\d+)?/);
-      if(tickM && clean.toLowerCase().includes('task')){
-        const words={first:0,second:1,third:2,fourth:3};const n=/\b(\d+)\b/.test(clean)?parseInt(clean.match(/\b(\d+)\b/)[1]):1;
-        const start=words[tickM[2]]??0;const done=!tickM[1];
-        const targets=tasks.slice(start,start+n);
-        setTasks(prev=>prev.map(t=>targets.some(x=>x.id===t.id)?{...t,done}:t));
-        targets.forEach(t=>updateSupabaseTaskDone(t.id,done).catch(()=>{}));
-        updateCard('tasks',{isOpen:true,isMinimized:false});
-        pushMessage(done?`Ticked ${targets.length} task.`:`Unticked ${targets.length} task.`);
-        return;
-      }
       // Conversational message (action === 'NONE'):
       // If link launcher (like YouTube), show immediately!
       if (link) {
