@@ -1,0 +1,28 @@
+name: Unpack ultron logs
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  unpack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Replace source preserving .github
+        run: |
+          set -eux
+          test -f ultron-logs.zip
+          rm -rf /tmp/ultron-new && mkdir -p /tmp/ultron-new
+          unzip -q ultron-logs.zip -d /tmp/ultron-new
+          test -f /tmp/ultron-new/package.json
+          test -f /tmp/ultron-new/index.html
+          grep -R -i -l "Ultron PC Logs" /tmp/ultron-new/src /tmp/ultron-new/index.html
+          find . -mindepth 1 -maxdepth 1 ! -name .git ! -name .github -exec rm -rf {} +
+          cp -a /tmp/ultron-new/. .
+          rm -rf .github/workflows/unpack-ultron-logs.yml ultron-logs.zip
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git status --short
+          git commit -m "Deploy Ultron PC Logs card from ultron-logs.zip"
+          git push origin HEAD:main
