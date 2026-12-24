@@ -99,7 +99,7 @@ export default function App() {
       id: 'init-1',
       role: 'ultron',
       time: 'Live',
-      text: 'Vanakkam Manova! Exact approved engine core live — drag to tilt, tap any glowing part to inspect. Ask anything below; messages stay visible here.',
+      text: 'Vanakkam Manova! Free 3D ULTRON engine (.glb) live — drag for full 360° orbit, scroll to zoom, or tap any of the 8 glowing pins to inspect.',
     },
   ]);
 
