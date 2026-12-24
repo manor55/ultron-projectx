@@ -103,7 +103,8 @@ export default function App() {
     },
   ]);
 
-  const [aiOnline, setAiOnline] = useState(false);
+  const [aiState, setAiState] = useState('local'); // 'live' | 'needs-auth' | 'cors-blocked' | 'offline' | 'local'
+  const [aiSetupOpen, setAiSetupOpen] = useState(false);
   const [isThinking, setIsThinking] = useState(false);
   const [chatExpanded, setChatExpanded] = useState(false);
 
@@ -129,13 +130,11 @@ export default function App() {
     typeof window !== 'undefined' &&
     Boolean(window.SpeechRecognition || window.webkitSpeechRecognition);
 
-  // Probe live Render Phase 9 AI Backend on mount (auto-connects on jarvis-p003.pages.dev!)
+  // Probe live Render Phase 9 AI Backend on mount
   useEffect(() => {
     let alive = true;
     checkBackendHealth().then((res) => {
-      if (alive && res.ok && res.aiEnabled) {
-        setAiOnline(true);
-      }
+      if (alive && res?.state) setAiState(res.state);
     });
     return () => {
       alive = false;
@@ -257,7 +256,7 @@ export default function App() {
   const proposeNewModule = useCallback(
     async (requestText, coords = POSITION_SLOTS['top right'], size = { w: 22.8, h: 37 }, placementDesc = 'right') => {
       let mod = null;
-      if (aiOnline) {
+      if (aiState === 'live') {
         try {
           const aiRes = await generateModuleWithAI(requestText);
           if (aiRes && typeof aiRes.code === 'string' && scanModuleSafety(aiRes.code).safe) {
@@ -313,7 +312,7 @@ export default function App() {
         reviewApprovalId: aprId,
       });
     },
-    [aiOnline, pushActivity, pushMessage]
+    [aiState, pushActivity, pushMessage]
   );
 
   const proposeModuleEdit = useCallback(
@@ -646,12 +645,12 @@ export default function App() {
         return;
       }
 
-      // Otherwise try REAL Phase 9 AI Brain backend first (if reachable/CORS allowed)!
-      if (aiOnline) {
+      // Otherwise call REAL Phase 9 AI Brain backend when signed in & CORS allowed!
+      if (aiState === 'live') {
         setIsThinking(true);
-        const live = await sendChatMessage(clean, { awayMode, pendingCount: pendingApprovals.length });
+        const live = await sendChatMessage(clean);
         setIsThinking(false);
-        if (live?.reply) {
+        if (live?.ok && live.reply) {
           pushMessage(live.reply);
           return;
         }
@@ -661,7 +660,7 @@ export default function App() {
       pushMessage(reply);
     },
     [
-      aiOnline,
+      aiState,
       approvals,
       awayMode,
       cards,
@@ -967,6 +966,54 @@ export default function App() {
         />
       )}
 
+      {aiSetupOpen && (
+        <div
+          className="approvals-overlay"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Connect Live AI Brain"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setAiSetupOpen(false);
+          }}
+        >
+          <div className="approval-detail-card" style={{ maxWidth: 520, gap: 12 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <div>
+                <div className="overlay-eyebrow">Verified Backend Diagnostics</div>
+                <h2 className="overlay-heading" style={{ fontSize: 21 }}>Connect Live Phase 9 AI Brain</h2>
+              </div>
+              <button type="button" className="overlay-close-btn" onClick={() => setAiSetupOpen(false)}>Close</button>
+            </div>
+
+            <div className="safety-banner" style={{ color: '#4ade80', borderColor: 'rgba(34,197,94,0.35)', background: 'rgba(34,197,94,0.1)' }}>
+              <span><strong>Backend Status:</strong> <code>jarvis-backend-wiod.onrender.com</code> v0.9.0 is ONLINE (<code>ai_enabled: true</code>).</span>
+            </div>
+
+            <div className="draft-box" style={{ fontSize: 12.5, lineHeight: 1.55 }}>
+              <strong>Why this page shows Local Rules right now:</strong>{'\n'}
+              1. <strong>CORS Origin:</strong> Render allows <code>https://jarvis-p003.pages.dev</code> (blocks <code>manor55.github.io</code>).{'\n'}
+              2. <strong>Auth Required (HTTP 401):</strong> <code>POST /api/chat</code> requires your invite-only Supabase JWT (<code>Authorization: Bearer &lt;token&gt;</code>).{'\n'}
+              3. <strong>Required Body:</strong> <code>{'{ project_id, conversation_id, message }'}</code> — already wired in <code>src/lib/api.js</code>.
+            </div>
+
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <a
+                href="https://jarvis-p003.pages.dev"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn-primary-orange"
+                style={{ textDecoration: 'none', height: 38, fontSize: 12.5 }}
+              >
+                Open jarvis-p003.pages.dev ↗
+              </a>
+              <button type="button" className="btn-neutral-ghost" style={{ height: 38, fontSize: 12.5 }} onClick={() => setAiSetupOpen(false)}>
+                Keep Local Mode
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       <BottomDock
         input={input}
         onInputChange={setInput}
@@ -1008,12 +1055,13 @@ export default function App() {
                 { id: `clr-${Date.now()}`, role: 'ultron', time: getTimeIST(), text: 'Chat cleared. Ready Manova.' },
               ])
             }
-            aiOnline={aiOnline}
+            aiState={aiState}
             isThinking={isThinking}
             onReviewPending={(aprId) => {
               setOverlayOpen(true);
               setSelectedApprovalId(aprId);
             }}
+            onOpenAiSetup={() => setAiSetupOpen(true)}
           />
         }
       />

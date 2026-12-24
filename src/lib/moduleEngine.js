@@ -20,7 +20,7 @@
 // code from scratch for *any* request!
 // ============================================================================
 
-export const MODULES_STORAGE_KEY = 'ultron_projectx_modules_v2';
+export const MODULES_STORAGE_KEY = 'ultron_projectx_modules_v3';
 
 const BASE_CSS = `
   :root {
@@ -725,6 +725,106 @@ export function findLearnedModule(text, modules = []) {
   return null;
 }
 
+const STOCK_MAP = [
+  { match: /vodafone|\bidea\b/i, name: 'Vodafone Idea', ticker: 'NSE:IDEA', base: 11.4, currency: '₹', keywords: ['vodafone', 'idea', 'share', 'stock', 'chart'] },
+  { match: /\btcs\b/i, name: 'TCS', ticker: 'NSE:TCS', base: 4180, currency: '₹', keywords: ['tcs', 'share', 'stock', 'chart'] },
+  { match: /\breliance\b/i, name: 'Reliance', ticker: 'NSE:RELIANCE', base: 1285, currency: '₹', keywords: ['reliance', 'share', 'stock', 'chart'] },
+  { match: /\binfosys\b|\binfy\b/i, name: 'Infosys', ticker: 'NSE:INFY', base: 1890, currency: '₹', keywords: ['infosys', 'infy', 'share', 'stock', 'chart'] },
+  { match: /\btata\s*motors?\b/i, name: 'Tata Motors', ticker: 'NSE:TATAMOTORS', base: 795, currency: '₹', keywords: ['tata', 'motors', 'share', 'stock', 'chart'] },
+  { match: /\bhdfc\b/i, name: 'HDFC Bank', ticker: 'NSE:HDFCBANK', base: 1765, currency: '₹', keywords: ['hdfc', 'share', 'stock', 'chart'] },
+  { match: /\bzomato\b/i, name: 'Zomato', ticker: 'NSE:ZOMATO', base: 274, currency: '₹', keywords: ['zomato', 'share', 'stock', 'chart'] },
+  { match: /\bnifty\b/i, name: 'NIFTY 50', ticker: 'NSE:NIFTY', base: 24318, currency: '₹', keywords: ['nifty', 'index', 'chart'] },
+  { match: /\bsensex\b/i, name: 'SENSEX', ticker: 'BSE:SENSEX', base: 80120, currency: '₹', keywords: ['sensex', 'index', 'chart'] },
+  { match: /\btesla\b|\btsla\b/i, name: 'Tesla', ticker: 'NASDAQ:TSLA', base: 412, currency: '$', keywords: ['tesla', 'tsla', 'stock', 'chart'] },
+  { match: /\bapple\b|\baapl\b/i, name: 'Apple', ticker: 'NASDAQ:AAPL', base: 248, currency: '$', keywords: ['apple', 'aapl', 'stock', 'chart'] },
+  { match: /\bnvidia\b|\bnvda\b/i, name: 'NVIDIA', ticker: 'NASDAQ:NVDA', base: 138, currency: '$', keywords: ['nvidia', 'nvda', 'stock', 'chart'] },
+];
+
+function buildStockModule(stock) {
+  const tvUrl = `https://www.tradingview.com/chart/?symbol=${encodeURIComponent(stock.ticker)}`;
+  return {
+    slug: `stock-${slugify(stock.name)}`,
+    name: `${stock.name} (${stock.ticker.split(':')[1]})`,
+    description: `Dedicated intraday chart for ${stock.name} (${stock.ticker}). Free NSE feeds block browser CORS, so live ticks are simulated with a 1-tap TradingView Live link.`,
+    keywords: stock.keywords,
+    externalHosts: [],
+    code: wrapHtml(
+      `
+      <div class="row">
+        <div>
+          <div class="label">${stock.ticker} • SIMULATED FEED</div>
+          <div style="font-size:13.5px;font-weight:600;margin-top:2px;">${stock.name} Share Chart</div>
+        </div>
+        <span class="pill">DEMO</span>
+      </div>
+      <div class="row">
+        <div class="big" id="price">${stock.currency}${stock.base}</div>
+        <span class="pill green" id="chg">+0.00%</span>
+      </div>
+      <div class="card" style="flex:1;padding:4px;min-height:110px;position:relative;">
+        <canvas id="c" style="width:100%;height:100%;display:block;"></canvas>
+      </div>
+      <div class="row">
+        <a href="${tvUrl}" target="_blank" rel="noopener noreferrer" style="flex:1;text-align:center;text-decoration:none;background:#ff6b1a;color:#050507;font-size:11px;font-weight:700;padding:6px 10px;border-radius:8px;">Open Real Live on TradingView ↗</a>
+      </div>
+      <div class="sub" style="font-size:9px;text-align:center;">NSE CORS blocks free browser fetch • Live price via backend/TradingView</div>
+      `,
+      `
+      const base = ${stock.base};
+      const cur = '${stock.currency}';
+      let candles = [];
+      let p = base * 0.992;
+      for (let i = 0; i < 24; i++) {
+        const d = (Math.random() - 0.48) * base * 0.012;
+        const o = p, c = Math.max(base * 0.85, p + d);
+        candles.push({ o, h: Math.max(o,c) + Math.abs(d)*0.5, l: Math.min(o,c) - Math.abs(d)*0.5, c });
+        p = c;
+      }
+      function draw() {
+        const cv = document.getElementById('c');
+        const r = cv.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        cv.width = Math.max(10, Math.floor(r.width * dpr));
+        cv.height = Math.max(10, Math.floor(r.height * dpr));
+        const ctx = cv.getContext('2d');
+        ctx.clearRect(0, 0, cv.width, cv.height);
+        let min = Infinity, max = -Infinity;
+        for (const k of candles) { if (k.l < min) min = k.l; if (k.h > max) max = k.h; }
+        const rng = Math.max(0.0001, max - min);
+        const step = cv.width / candles.length;
+        const bw = Math.max(3*dpr, step*0.56);
+        const yOf = v => 8*dpr + (1 - (v-min)/rng) * (cv.height - 16*dpr);
+        candles.forEach((k,i) => {
+          const x = i*step + step/2;
+          const bull = k.c >= k.o;
+          const col = bull ? '#22c55e' : '#ff6b1a';
+          ctx.strokeStyle = col; ctx.lineWidth = Math.max(1, dpr);
+          ctx.beginPath(); ctx.moveTo(x, yOf(k.h)); ctx.lineTo(x, yOf(k.l)); ctx.stroke();
+          ctx.fillStyle = col;
+          const yo = yOf(k.o), yc = yOf(k.c);
+          ctx.fillRect(x - bw/2, Math.min(yo,yc), bw, Math.max(2*dpr, Math.abs(yc-yo)));
+        });
+        const first = candles[0].o, last = candles[candles.length-1].c;
+        const pct = ((last - first)/first)*100;
+        document.getElementById('price').textContent = cur + last.toFixed(last > 100 ? 1 : 2);
+        const ch = document.getElementById('chg');
+        ch.textContent = (pct >= 0 ? '+' : '') + pct.toFixed(2) + '%';
+        ch.className = 'pill ' + (pct >= 0 ? 'green' : '');
+      }
+      window.addEventListener('resize', draw);
+      draw();
+      setInterval(() => {
+        const last = { ...candles[candles.length-1] };
+        last.c = Math.max(base * 0.85, last.c + (Math.random()-0.49)*base*0.004);
+        last.h = Math.max(last.h, last.c); last.l = Math.min(last.l, last.c);
+        candles[candles.length-1] = last;
+        draw();
+      }, 1500);
+      `
+    ),
+  };
+}
+
 /**
  * Synthesize a brand-new sandboxed module for ANY request ULTRON doesn't have yet!
  */
@@ -732,11 +832,14 @@ export function synthesizeModule(rawRequest) {
   const lower = rawRequest.toLowerCase();
   let spec;
 
-  if (/\b(cricket|ipl|t20|odi|csk|rcb|mi|scoreboard|match\s+score)\b/i.test(lower)) {
+  const matchedStock = STOCK_MAP.find((s) => s.match.test(lower));
+  if (matchedStock) {
+    spec = buildStockModule(matchedStock);
+  } else if (/\b(cricket|ipl|t20|odi|csk|rcb|mi|scoreboard|match\s+score)\b/i.test(lower)) {
     spec = buildCricketModule();
   } else if (/\b(f1|fi\s+scorr?e|formula\s*1|grand\s+prix|verstappen|hamilton|norris|leclerc)\b/i.test(lower)) {
     spec = buildF1Module();
-  } else if (/\b(tr+ad+ing|ch+a+rt|btc|bitcoin|eth|ethereum|sol|crypto|candlestick|nifty|stock|gold)\b/i.test(lower)) {
+  } else if (/\b(tr+ad+ing|ch+a+rt|btc|bitcoin|eth|ethereum|sol|crypto|candlestick|gold)\b/i.test(lower)) {
     spec = buildTradingModule();
   } else if (/\b(weather|rain|temp|temperature|forecast|climate)\b/i.test(lower)) {
     const cityMatch = rawRequest.match(/\b(?:in|for|at)\s+([a-zA-Z]{3,18})/i);

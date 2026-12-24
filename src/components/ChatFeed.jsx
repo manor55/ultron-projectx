@@ -1,21 +1,20 @@
 import React, { useEffect, useRef } from 'react';
-import { ChevronDown, ChevronUp, ExternalLink, Sparkles, Trash2 } from 'lucide-react';
+import { ChevronDown, ChevronUp, ExternalLink, Plug, Sparkles, Trash2 } from 'lucide-react';
 
 /**
- * Always-Visible Minimal Conversation Feed (directly above the bottom dock)
- * ----------------------------------------------------------------------------
- * Replies NEVER disappear after a few seconds — Manova always sees what he
- * asked, ULTRON's reply, clickable external links (e.g. Open YouTube),
- * Review & Install module buttons, and honest LIVE AI vs LOCAL badge.
+ * Compact Always-Visible Conversation Strip
+ * - Stays sleek (last 2 messages by default) so the 3D engine stays clean!
+ * - Shows honest status dot + 1-tap "Connect AI" setup trigger when local.
  */
 export default function ChatFeed({
   messages,
   expanded,
   onToggleExpand,
   onClear,
-  aiOnline,
+  aiState = 'local', // 'live' | 'needs-auth' | 'cors-blocked' | 'offline' | 'local'
   isThinking,
   onReviewPending,
+  onOpenAiSetup,
 }) {
   const scrollRef = useRef(null);
 
@@ -25,22 +24,36 @@ export default function ChatFeed({
     }
   }, [messages, isThinking, expanded]);
 
-  const visibleMessages = expanded ? messages : messages.slice(-3);
+  const visibleMessages = expanded ? messages : messages.slice(-2);
+  const statusLabel =
+    aiState === 'live'
+      ? 'LIVE AI • Phase 9 Connected'
+      : aiState === 'needs-auth'
+        ? 'Local Rules • Sign in for Live AI'
+        : aiState === 'cors-blocked'
+          ? 'Local Rules • Switch to pages.dev'
+          : 'Local Rules';
 
   return (
     <div className={`chat-feed-shell ${expanded ? 'expanded' : ''}`} aria-label="ULTRON Conversation">
       <div className="chat-feed-bar">
         <div className="chat-feed-status">
-          <span className={`status-dot ${aiOnline ? 'green' : 'orange'}`} style={{ width: 6, height: 6 }} />
-          <span>{aiOnline ? 'LIVE AI • Phase 9 Connected' : 'Local Engine • Smart Rules'}</span>
+          <span className={`status-dot ${aiState === 'live' ? 'green' : 'orange'}`} style={{ width: 6, height: 6 }} />
+          <span>{statusLabel}</span>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-          <button type="button" className="chat-mini-btn" onClick={onToggleExpand} title={expanded ? 'Compact chat' : 'Expand full chat'}>
+          {aiState !== 'live' && onOpenAiSetup && (
+            <button type="button" id="connect-ai-btn" className="chat-mini-btn connect" onClick={onOpenAiSetup}>
+              <Plug size={10} />
+              <span>Connect AI</span>
+            </button>
+          )}
+          <button type="button" className="chat-mini-btn" onClick={onToggleExpand} title={expanded ? 'Compact' : 'Expand history'}>
             {expanded ? <ChevronDown size={13} /> : <ChevronUp size={13} />}
-            <span>{expanded ? 'Compact' : `History (${messages.length})`}</span>
+            <span>{expanded ? 'Hide' : `${messages.length}`}</span>
           </button>
           {messages.length > 1 && (
-            <button type="button" className="chat-mini-btn" onClick={onClear} title="Clear visible chat" aria-label="Clear chat">
+            <button type="button" className="chat-mini-btn" onClick={onClear} title="Clear chat" aria-label="Clear chat">
               <Trash2 size={11} />
             </button>
           )}
@@ -54,12 +67,7 @@ export default function ChatFeed({
             <div className="feed-body">
               <span>{m.text}</span>
               {m.link && (
-                <a
-                  href={m.link.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="feed-action-chip"
-                >
+                <a href={m.link.url} target="_blank" rel="noopener noreferrer" className="feed-action-chip">
                   <span>{m.link.label}</span>
                   <ExternalLink size={11} />
                 </a>

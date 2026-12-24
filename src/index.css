@@ -2714,22 +2714,22 @@ textarea:focus-visible {
 
 .chat-feed-shell {
   width: 100%;
-  border-radius: 18px;
-  background: rgba(10, 11, 15, 0.88);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  backdrop-filter: blur(22px);
-  -webkit-backdrop-filter: blur(22px);
-  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.58);
-  padding: 7px 10px 8px;
+  border-radius: 16px;
+  background: rgba(10, 11, 15, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.65);
+  padding: 6px 10px 7px;
   display: flex;
   flex-direction: column;
-  gap: 5px;
-  max-height: 128px;
+  gap: 4px;
+  max-height: 92px;
   transition: max-height 0.25s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .chat-feed-shell.expanded {
-  max-height: 290px;
+  max-height: 220px;
 }
 
 .chat-feed-bar {
@@ -2762,6 +2762,12 @@ textarea:focus-visible {
   color: var(--text-secondary);
   background: rgba(255, 255, 255, 0.05);
   border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.chat-mini-btn.connect {
+  color: var(--accent-orange-bright);
+  border-color: rgba(255, 107, 26, 0.38);
+  background: rgba(255, 107, 26, 0.14);
 }
 
 .chat-mini-btn:hover {

@@ -1,15 +1,15 @@
 // ============================================================================
-// ULTRON by ProjectX — Smart Fuzzy Command Engine (English + Tanglish)
+// ULTRON by ProjectX — Smart Natural Command Engine (English + Tanglish)
 // ----------------------------------------------------------------------------
-// Fixes:
-//   1. Levenshtein fuzzy typo matching ("apprroval tab" -> Approvals,
-//      "taks" -> Tasks, "crickit" -> Cricket, "fi score" -> F1, etc.)
-//   2. NEVER spawns dumb "Tracked Count" cards for random Tanglish sentences
-//      or complaints ("na youtube panna sonna", "what happen")!
-//   3. Proper external link launcher for YouTube / Google / GitHub / etc.
-//   4. Relative spatial placement ("open tasks in left top",
-//      "show cricket score down under tasks").
-//   5. True 3D engine anatomy inspection ("show brain", "what is flywheel").
+// Fixed from real user screenshot testing:
+//   1. "close chart" / "close trrrading chart" actually closes learned modules!
+//      (fuzzy matching over BOTH built-in cards AND learned modules/keywords)
+//   2. "Show me live trading chart of vodafone idea" builds a dedicated
+//      Vodafone Idea (NSE:IDEA) card — NEVER blindly opens BTCUSDT!
+//   3. "open tom and jerrrry in carrds" / "play ..." / "watch ..." opens a
+//      clean YouTube search action chip — NEVER repeats boilerplate!
+//   4. Natural, varied, short JARVIS replies for everyday chat ("ok",
+//      "what are you doing?", "what can you do?") — NO robotic repetition!
 // ============================================================================
 
 import { computeRelativePlacement, POSITION_SLOTS, SIZE_PRESETS } from '../data/cardDefaults';
@@ -39,8 +39,10 @@ const EXTERNAL_SITES = [
   { name: 'Cloudflare Pages', url: 'https://jarvis-p003.pages.dev', words: ['cloudflare', 'workflow'] },
 ];
 
+const STOCK_RE = /\b(vodafone|idea|tcs|reliance|infosys|infy|tata\s*motors?|hdfc|zomato|nifty|sensex|tesla|tsla|apple|aapl|nvidia|nvda|share)\b/i;
+
 const KNOWN_WIDGET_RE =
-  /\b(cricket|ipl|t20|odi|csk|rcb|mi|scoreboard|match\s+score|f1|fi\s+scorr?e|formula\s*1|grand\s+prix|verstappen|hamilton|norris|leclerc|tr+ad+ing|ch+a+rt|btc|bitcoin|eth|ethereum|sol|crypto|candlestick|nifty|stock|gold|weather|rain|temp|temperature|forecast|currency|usd|inr|eur|gbp|dollar|rupee|exchange|convert|timer|pomodoro|countdown|stopwatch|calc|calculator|world\s+clock|timezone)\b/i;
+  /\b(cricket|ipl|t20|odi|csk|rcb|mi|scoreboard|match\s+score|f1|fi\s+scorr?e|formula\s*1|grand\s+prix|verstappen|hamilton|norris|leclerc|tr+ad+ing|ch+a+rt|btc|bitcoin|eth|ethereum|sol|crypto|candlestick|vodafone|idea|tcs|reliance|infosys|tata|hdfc|zomato|nifty|sensex|tesla|apple|nvidia|share|stock|gold|weather|rain|temp|temperature|forecast|currency|usd|inr|eur|gbp|dollar|rupee|exchange|convert|timer|pomodoro|countdown|stopwatch|calc|calculator|world\s+clock|timezone)\b/i;
 
 const ORDINAL_MAP = [
   { idx: 0, words: ['first', '1st', 'one', '1', 'ondru', 'onnu', 'modhal'] },
@@ -49,7 +51,10 @@ const ORDINAL_MAP = [
   { idx: 3, words: ['fourth', '4th', 'four', '4', 'naalu', 'naangu'] },
 ];
 
-// Fast Levenshtein distance for typo tolerance (e.g. "apprroval" -> "approval")
+function collapseRepeats(word) {
+  return word.replace(/(.)\1{2,}/g, '$1$1').replace(/rr+/g, 'r');
+}
+
 function editDist(a, b) {
   if (Math.abs(a.length - b.length) > 3) return 99;
   const dp = Array.from({ length: a.length + 1 }, (_, i) => [i]);
@@ -66,24 +71,43 @@ function editDist(a, b) {
 }
 
 function fuzzyMatchWord(tokens, targets) {
-  for (const tok of tokens) {
+  for (const rawTok of tokens) {
+    const tok = collapseRepeats(rawTok);
     if (tok.length < 3) continue;
-    for (const tgt of targets) {
-      if (tok === tgt) return true;
-      if (tgt.length >= 6 && editDist(tok, tgt) <= 2) return true;
-      if (tgt.length >= 5 && editDist(tok, tgt) <= 1) return true;
+    for (const rawTgt of targets) {
+      const tgt = rawTgt.toLowerCase();
+      if (tok === tgt || rawTok === tgt) return true;
+      if (tgt.length >= 6 && (editDist(tok, tgt) <= 2 || editDist(rawTok, tgt) <= 2)) return true;
+      if (tgt.length >= 4 && editDist(tok, tgt) <= 1) return true;
     }
   }
   return false;
 }
 
-function findCardId(text, cards, excludeIds = []) {
+/**
+ * Matches ANY open or registered card — BOTH built-in AND dynamically learned modules!
+ * Fixes "close chart", "close trrrading chart", "close idea", etc.
+ */
+function findCardId(text, cards, learnedModules = [], excludeIds = [], preferOpen = false) {
   const lower = text.toLowerCase();
   const tokens = lower.split(/[^a-z0-9]+/).filter(Boolean);
-  for (const card of cards) {
-    if (excludeIds.includes(card.id)) continue;
-    if (card.type === 'module' && lower.includes(card.title.toLowerCase())) return card.id;
+
+  // Check learned module cards first (prefer currently open cards when closing!)
+  const modCards = cards
+    .filter((c) => c.type === 'module' && !excludeIds.includes(c.id))
+    .sort((a, b) => (preferOpen ? Number(b.isOpen) - Number(a.isOpen) : 0));
+
+  for (const card of modCards) {
+    const mod = learnedModules.find((m) => m.id === card.moduleId);
+    const words = [
+      ...card.title.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length >= 3),
+      ...(mod?.keywords || []),
+    ];
+    if (lower.includes(card.title.toLowerCase()) || fuzzyMatchWord(tokens, words)) {
+      return card.id;
+    }
   }
+
   for (const alias of CARD_ALIASES) {
     if (excludeIds.includes(alias.id)) continue;
     if (fuzzyMatchWord(tokens, alias.words)) return alias.id;
@@ -114,7 +138,7 @@ function findPosition(text) {
   return null;
 }
 
-function findRelativePlacement(text, cards, subjectCardId) {
+function findRelativePlacement(text, cards, learnedModules, subjectCardId) {
   const lower = text.toLowerCase().replace(/\bnderr?\b/g, 'under');
   const patterns = [
     { relation: 'below', regex: /(?:down\s+under|under|below|beneath|keela)\s+(?:the\s+)?([a-z0-9]+)/i },
@@ -125,7 +149,7 @@ function findRelativePlacement(text, cards, subjectCardId) {
   for (const p of patterns) {
     const m = lower.match(p.regex);
     if (!m) continue;
-    const anchorId = findCardId(m[1], cards, [subjectCardId]);
+    const anchorId = findCardId(m[1], cards, learnedModules, [subjectCardId]);
     if (anchorId) {
       const anchorCard = cards.find((c) => c.id === anchorId);
       if (anchorCard) return { relation: p.relation, anchorCard };
@@ -160,8 +184,8 @@ function findEnginePart(text) {
   return null;
 }
 
-function resolvePlacement(text, cards, subjectCardId, w = 22.5, h = 35) {
-  const rel = findRelativePlacement(text, cards, subjectCardId);
+function resolvePlacement(text, cards, learnedModules, subjectCardId, w = 22.5, h = 35) {
+  const rel = findRelativePlacement(text, cards, learnedModules, subjectCardId);
   if (rel) {
     const coords = computeRelativePlacement(rel.anchorCard, rel.relation, w, h);
     const lbl =
@@ -179,6 +203,13 @@ function resolvePlacement(text, cards, subjectCardId, w = 22.5, h = 35) {
   return { coords: null, desc: '' };
 }
 
+let replyIdx = 0;
+function pick(list) {
+  const out = list[replyIdx % list.length];
+  replyIdx += 1;
+  return out;
+}
+
 export function parseUltronCommand(rawText, ctx) {
   const text = rawText.trim();
   const lower = text.toLowerCase();
@@ -188,36 +219,50 @@ export function parseUltronCommand(rawText, ctx) {
   if (/(\.env|system32|\/etc\/|secret|api[_\s]?key|password|rm\s+-rf|delete\s+system|blocked\s+folder)/i.test(lower)) {
     return {
       action: { type: 'SELECT_PART', partId: 'monitor' },
-      reply: 'Denied Manova. Blocked folders & secrets hard-locked — Health Shield active.',
+      reply: 'Denied Manova. Blocked folders & secrets hard-locked.',
       engineMode: 'watching',
     };
   }
   if (/send\s+(email|mail|whatsapp|message|post)\s*(now|directly|without)/i.test(lower) || /auto\s*send/i.test(lower)) {
     return {
       action: { type: 'OPEN_OVERLAY' },
-      reply: 'External send locked! Un OK illama onnum pogadhu. Pending Approvals open pannitten.',
+      reply: 'External send locked. Review & approve first.',
       engineMode: 'watching',
     };
   }
 
-  // 2. CLOSE commands
-  if (/^(close|moodu|back|exit|cancel|dismiss)\b/i.test(lower)) {
+  // 2. CLOSE commands (FIXED: matches BOTH built-in AND open learned modules with typo tolerance!)
+  if (/^(close|moodu|hide|remove|dismiss|shut)\b/i.test(lower)) {
     if (/\ball\b/i.test(lower)) {
-      return { action: { type: 'CLEAR_CARDS' }, reply: 'Ella cards close pannitten. Clean 3D engine back.', engineMode: 'watching' };
+      return { action: { type: 'CLEAR_CARDS' }, reply: 'Cleared all cards. Pure 3D engine back.', engineMode: 'watching' };
     }
-    const specificCard = findCardId(lower, cards);
-    if (specificCard && !lower.includes('overlay') && !lower.includes('panel') && !lower.includes('approval')) {
-      return { action: { type: 'CLOSE_CARD', cardId: specificCard }, reply: `${specificCard} close pannitten Manova.`, engineMode: 'watching' };
+    const targetId = findCardId(lower, cards, learnedModules, [], true);
+    if (targetId && !lower.includes('overlay')) {
+      const targetCard = cards.find((c) => c.id === targetId);
+      return {
+        action: { type: 'CLOSE_CARD', cardId: targetId },
+        reply: `Closed ${targetCard?.title || targetId}.`,
+        engineMode: 'watching',
+      };
     }
     if (overlayOpen || selectedApprovalId) {
-      return { action: { type: 'CLOSE_OVERLAY' }, reply: 'Close pannitten. 3D engine back.', engineMode: 'watching' };
+      return { action: { type: 'CLOSE_OVERLAY' }, reply: 'Closed overlay.', engineMode: 'watching' };
     }
-    return { action: { type: 'CLOSE_TOP_OR_OVERLAY' }, reply: 'Active panel close pannitten.', engineMode: 'watching' };
+    // Fallback: close top-most currently open card if any!
+    const topOpen = cards.filter((c) => c.isOpen).sort((a, b) => (b.z || 0) - (a.z || 0))[0];
+    if (topOpen) {
+      return {
+        action: { type: 'CLOSE_CARD', cardId: topOpen.id },
+        reply: `Closed ${topOpen.title}.`,
+        engineMode: 'watching',
+      };
+    }
+    return { action: { type: 'NONE' }, reply: 'Nothing is open right now Manova.', engineMode: 'watching' };
   }
 
   // 3. 3D Engine reset / part inspection
   if (/(reset\s+3d|reset\s+engine|reset\s+view|center\s+engine)/i.test(lower)) {
-    return { action: { type: 'RESET_3D' }, reply: '3D engine view centered Manova.', engineMode: 'watching' };
+    return { action: { type: 'RESET_3D' }, reply: '3D camera reset.', engineMode: 'watching' };
   }
   if (
     /(what\s+is|what\s+does|inspect|touch|explain|highlight|point\s+to)\b/i.test(lower) ||
@@ -225,37 +270,49 @@ export function parseUltronCommand(rawText, ctx) {
   ) {
     const part = findEnginePart(lower);
     if (part && !/\bcard\b/i.test(lower)) {
-      return { action: { type: 'SELECT_PART', partId: part.id }, reply: `${part.name} (${part.partLabel}) — ${part.role}`, engineMode: 'thinking' };
+      return { action: { type: 'SELECT_PART', partId: part.id }, reply: `${part.name} — ${part.role}`, engineMode: 'thinking' };
     }
   }
 
-  // 4. External Site Launchers (YouTube, Google, GitHub, Gmail, WhatsApp Web, etc.)
-  // NEVER spawn a dumb "Tracked Count" card for "open youtube" or "na youtube panna sonna"!
-  const extSite = findExternalSite(text);
-  if (extSite) {
-    const complained = /(sonna|panna|didn'?t|not\s+open|why|what\s+happen|varala|aachu)/i.test(lower);
+  // 4. Media / Cartoon / Video Search ("open tom and jerrrry in carrds", "play ...", "watch ...")
+  if (/(tom\s+and\s+jerr*y|cartoon|movie|song|music|video|watch|play)\b/i.test(lower) && !KNOWN_WIDGET_RE.test(lower)) {
+    const cleaned = text
+      .replace(/^(open|show|play|watch|search|find)\s+/i, '')
+      .replace(/\s+in\s+carr?ds?$/i, '')
+      .replace(/jerr+y/i, 'jerry')
+      .trim() || 'Tom and Jerry';
+    const ytUrl = `https://www.youtube.com/results?search_query=${encodeURIComponent(cleaned)}`;
     return {
       action: { type: 'NONE' },
-      reply: complained
-        ? `Sorry Manova — browser security restricts auto-opening tabs without a direct tap. Click below to open ${extSite.name}!`
-        : `Ready Manova — tap below to open ${extSite.name} safely in a new tab.`,
+      reply: `YouTube blocks embedding random searches inside cards — here is a direct link for "${cleaned}".`,
+      link: { label: `Watch "${cleaned}" ↗`, url: ytUrl },
+      engineMode: 'watching',
+    };
+  }
+
+  // 5. External Site Launchers (YouTube, Google, GitHub, etc.)
+  const extSite = findExternalSite(text);
+  if (extSite) {
+    return {
+      action: { type: 'NONE' },
+      reply: `Browsers block auto-popups without a tap — click to open ${extSite.name}.`,
       link: { label: `Open ${extSite.name}`, url: extSite.url },
       engineMode: 'watching',
     };
   }
 
-  // 5. APPROVAL OVERLAY actions
+  // 6. APPROVAL OVERLAY actions
   if (lower.includes('copy') && (overlayOpen || selectedApprovalId || lower.includes('draft') || lower.includes('code'))) {
-    return { action: { type: 'COPY_APPROVAL' }, reply: 'Copied to clipboard Manova.', engineMode: 'watching' };
+    return { action: { type: 'COPY_APPROVAL' }, reply: 'Copied to clipboard.', engineMode: 'watching' };
   }
   if (/\b(approve|install|ok\s+sollu|accept)\b/i.test(lower) && !lower.includes('move')) {
     const idx = findOrdinal(lower);
     if (idx >= 0 || selectedApprovalId || overlayOpen || lower.includes('install')) {
-      return { action: { type: 'DECIDE_APPROVAL', decision: 'approved', index: idx }, reply: 'Approved! Executing safely inside sandbox.', engineMode: 'executing' };
+      return { action: { type: 'DECIDE_APPROVAL', decision: 'approved', index: idx }, reply: 'Approved.', engineMode: 'executing' };
     }
   }
   if (/\b(reject|decline|drop)\b/i.test(lower) && (overlayOpen || selectedApprovalId || findOrdinal(lower) >= 0)) {
-    return { action: { type: 'DECIDE_APPROVAL', decision: 'rejected', index: findOrdinal(lower) }, reply: 'Reject pannitten Manova.', engineMode: 'watching' };
+    return { action: { type: 'DECIDE_APPROVAL', decision: 'rejected', index: findOrdinal(lower) }, reply: 'Rejected.', engineMode: 'watching' };
   }
   if (
     (overlayOpen || lower.includes('approval')) &&
@@ -264,7 +321,7 @@ export function parseUltronCommand(rawText, ctx) {
   ) {
     const idx = findOrdinal(lower);
     if (idx < pendingApprovals.length) {
-      return { action: { type: 'SELECT_APPROVAL_INDEX', index: idx }, reply: `Approval #${idx + 1} full detail open. Approve, Reject, or Copy pannalaam.`, engineMode: 'thinking' };
+      return { action: { type: 'SELECT_APPROVAL_INDEX', index: idx }, reply: `Opening approval #${idx + 1}.`, engineMode: 'thinking' };
     }
   }
 
@@ -273,22 +330,51 @@ export function parseUltronCommand(rawText, ctx) {
     .replace(/\b(?:down\s+under|under|nderr?|below|beneath|keela|above|over|top\s+of|mela|right\s+of|next\s+to|beside|after|left\s+of|before)\s+(?:the\s+)?[a-z0-9\s]+$/i, '')
     .trim();
 
-  // 6. Fuzzy Built-In Core Cards ("apprroval tab" -> Approvals!, "open tasks in left top" -> Tasks!)
-  const builtinId = findCardId(subjectText, cards);
+  // 7. Specific stock chart check BEFORE generic learned crypto chart match!
+  // Fixes "Show me live trading chart of vodafone idea" / "show the idea share chart"
+  if (STOCK_RE.test(subjectText)) {
+    const size = findSize(subjectText);
+    const { coords, desc } = resolvePlacement(text, cards, learnedModules, 'pending-stock', size?.w || 23, size?.h || 37);
+    const existingStock = learnedModules.find((m) =>
+      m.keywords?.some((k) => k !== 'chart' && k !== 'stock' && k !== 'share' && new RegExp(`\\b${k}\\b`, 'i').test(subjectText))
+    );
+    if (existingStock) {
+      return {
+        action: { type: 'OPEN_LEARNED_MODULE', moduleId: existingStock.id, coords, size },
+        reply: `Opened ${existingStock.name}${desc ? ` (${desc})` : ''}.`,
+        engineMode: 'executing',
+      };
+    }
+    return {
+      action: {
+        type: 'PROPOSE_NEW_MODULE',
+        request: text,
+        coords: coords || POSITION_SLOTS['top right'],
+        size: size || { w: 23, h: 37 },
+        placementDesc: desc || 'right',
+      },
+      reply: `Built dedicated share chart module — tap Review & Install to inspect & mount.`,
+      engineMode: 'thinking',
+    };
+  }
+
+  // 8. Built-In Core Cards (fuzzy typo tolerant)
+  const builtinOnly = CARD_ALIASES.find((a) => fuzzyMatchWord(subjectText.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean), a.words));
   const isOpenMove = /(open|show|display|create|make|build|add|spawn|new|move|shift|put|place|tab|card|kaatu|vachu)/i.test(lower);
 
-  if (builtinId) {
+  if (builtinOnly) {
+    const builtinId = builtinOnly.id;
     if (builtinId === 'approvals' && !/(move|left|right|top|bottom|under|above|big|small)/i.test(lower)) {
       return {
         action: { type: 'OPEN_OVERLAY' },
-        reply: `${pendingApprovals.length} pending approvals ready. "first approval" nu sollu or tap pannu.`,
+        reply: `${pendingApprovals.length} pending approvals ready.`,
         engineMode: 'thinking',
       };
     }
     if (isOpenMove || text.split(/\s+/).length <= 3) {
       const existingCard = cards.find((c) => c.id === builtinId);
       const size = findSize(subjectText);
-      const { coords, desc } = resolvePlacement(text, cards, builtinId, size?.w || existingCard?.w || 22.5, size?.h || existingCard?.h || 32);
+      const { coords, desc } = resolvePlacement(text, cards, learnedModules, builtinId, size?.w || existingCard?.w || 22.5, size?.h || existingCard?.h || 32);
       return {
         action: {
           type: 'UPDATE_CARD',
@@ -300,72 +386,69 @@ export function parseUltronCommand(rawText, ctx) {
             ...(size ? { w: size.w, h: size.h } : {}),
           },
         },
-        reply: desc ? `${existingCard?.title || builtinId} ${desc} la open pannitten!` : `${existingCard?.title || builtinId} open pannitten!`,
+        reply: desc ? `${existingCard?.title || builtinId} placed ${desc}.` : `Opened ${existingCard?.title || builtinId}.`,
         engineMode: 'executing',
       };
     }
   }
 
-  // 7. Self-edit an existing learned module
+  // 9. Self-edit learned module
   if (/^(edit|modify|update|change|customize)\b/i.test(lower)) {
     const targetMod = findLearnedModule(text, learnedModules);
     if (targetMod) {
       return {
         action: { type: 'PROPOSE_MODULE_EDIT', moduleId: targetMod.id, instruction: text },
-        reply: `Edited "${targetMod.name}" code! Review & Install tap pannu.`,
+        reply: `Drafted update for "${targetMod.name}" — tap Review & Install.`,
         engineMode: 'thinking',
       };
     }
   }
 
-  // 8. Real Tool Shortcuts
+  // 10. Real Tool Shortcuts
   const taskMatch = text.match(/^(?:add|create|new)\s+task[:\s]+(.+)/i);
   if (taskMatch) {
-    return { action: { type: 'ADD_TASK', title: taskMatch[1].trim() }, reply: `Task add pannitten: "${taskMatch[1].trim()}".`, engineMode: 'executing' };
+    return { action: { type: 'ADD_TASK', title: taskMatch[1].trim() }, reply: `Added task: "${taskMatch[1].trim()}".`, engineMode: 'executing' };
   }
   const leadMatch = text.match(/^(?:save|add|new)\s+lead[:\s]+(.+)/i);
   if (leadMatch) {
-    return { action: { type: 'ADD_LEAD', name: leadMatch[1].trim() }, reply: `Lead saved: "${leadMatch[1].trim()}".`, engineMode: 'executing' };
+    return { action: { type: 'ADD_LEAD', name: leadMatch[1].trim() }, reply: `Saved lead: "${leadMatch[1].trim()}".`, engineMode: 'executing' };
   }
   const draftMatch = text.match(/^draft\s+(.+)/i);
   if (draftMatch) {
-    return { action: { type: 'CREATE_DRAFT_APPROVAL', topic: draftMatch[1].trim() }, reply: `Draft queued in Approvals: "${draftMatch[1].trim()}".`, engineMode: 'thinking' };
+    return { action: { type: 'CREATE_DRAFT_APPROVAL', topic: draftMatch[1].trim() }, reply: `Draft queued in Approvals.`, engineMode: 'thinking' };
   }
 
-  // 9. Screen cleanup / autonomous mode
+  // 11. Screen cleanup / autonomous mode
   if (/(focus\s+engine|clear\s+screen|hide\s+all|engine\s+only|clean\s+screen)/i.test(lower)) {
-    return { action: { type: 'CLEAR_CARDS' }, reply: 'Clean 3D engine core back Manova.', engineMode: 'watching' };
+    return { action: { type: 'CLEAR_CARDS' }, reply: 'Screen cleared — pure 3D core.', engineMode: 'watching' };
   }
   if (/(reset\s+layout)/i.test(lower)) {
-    return { action: { type: 'RESET_LAYOUT' }, reply: 'Fresh clean 3D screen reset pannitten.', engineMode: 'watching' };
+    return { action: { type: 'RESET_LAYOUT' }, reply: 'Layout reset.', engineMode: 'watching' };
   }
   if (/(take\s*over|away\s+mode|autonomous|autonomy)/i.test(lower)) {
-    return { action: { type: 'TOGGLE_AWAY', value: true }, reply: 'Autonomous mode ON! Prep & learning run pannuven, send panna un OK venum.', engineMode: 'executing' };
+    return { action: { type: 'TOGGLE_AWAY', value: true }, reply: 'Autonomous mode active. Nothing leaves without your OK.', engineMode: 'executing' };
   }
   if (/(standby|i'?m\s+back|stop\s+away|manual)/i.test(lower)) {
-    return { action: { type: 'TOGGLE_AWAY', value: false }, reply: 'Standing by Manova across all projects.', engineMode: 'watching' };
+    return { action: { type: 'TOGGLE_AWAY', value: false }, reply: 'Standing by Manova.', engineMode: 'watching' };
   }
 
-  // 10. Check already-learned dynamic modules
+  // 12. Open already-learned module (crypto, cricket, f1, etc.)
   const existingMod = findLearnedModule(subjectText, learnedModules);
   if (existingMod && isOpenMove) {
     const size = findSize(subjectText);
-    const { coords, desc } = resolvePlacement(text, cards, existingMod.id, size?.w || 22.8, size?.h || 37);
+    const { coords, desc } = resolvePlacement(text, cards, learnedModules, existingMod.id, size?.w || 22.8, size?.h || 37);
     return {
       action: { type: 'OPEN_LEARNED_MODULE', moduleId: existingMod.id, coords, size },
-      reply: desc ? `"${existingMod.name}" ${desc} la open pannitten.` : `"${existingMod.name}" open pannitten.`,
+      reply: desc ? `Opened ${existingMod.name} (${desc}).` : `Opened ${existingMod.name}.`,
       engineMode: 'executing',
     };
   }
 
-  // 11. Self-Coding Module Builder — STRICT guard!
-  // ONLY build a new widget when user asks for a KNOWN widget type (Cricket, F1,
-  // Crypto/Trading, Weather, Currency, Timer, Calculator, World Clock) OR explicitly
-  // writes "build/code/create widget <name>". NEVER turn random Tanglish chats into fake counters!
+  // 13. Known widget synthesis (Cricket, F1, Crypto, Weather, Currency, Timer, Calc, World Clock) or explicit build command
   const explicitWidgetBuild = /\b(build|code|create|make)\s+(?:a\s+|me\s+)?(?:new\s+)?[a-z0-9\s]{2,22}\s+(widget|module|tracker|counter|calculator|timer|board)\b/i.test(text);
   if (KNOWN_WIDGET_RE.test(subjectText) || explicitWidgetBuild) {
     const size = findSize(subjectText);
-    const { coords, desc } = resolvePlacement(text, cards, 'pending-new-module', size?.w || 22.8, size?.h || 37);
+    const { coords, desc } = resolvePlacement(text, cards, learnedModules, 'pending-new-module', size?.w || 22.8, size?.h || 37);
     return {
       action: {
         type: 'PROPOSE_NEW_MODULE',
@@ -374,45 +457,45 @@ export function parseUltronCommand(rawText, ctx) {
         size: size || { w: 22.8, h: 37 },
         placementDesc: desc || 'right',
       },
-      reply: `New widget code ezhudhitten! Review & Install tap pannu (${desc || 'ready'}).`,
+      reply: `Widget drafted — tap Review & Install (${desc || 'right'}).`,
       engineMode: 'thinking',
     };
   }
 
-  // 12. Honest Tanglish & Conversational Replies (NO fake cards!)
-  if (/(what\s+happen|enna\s+aachu|why\s+not|varala|not\s+work|reply\s+varala|didnt\s+work)/i.test(lower)) {
+  // 14. Natural, varied, short JARVIS conversational replies (NO repetitive boilerplate!)
+  if (/^(ok|okay|k|cool|fine|got it|done|super|nice|good|great|thanks|thank you|nandri)\b[!.]*$/i.test(lower)) {
     return {
       action: { type: 'NONE' },
-      reply: 'Sorry Manova! Render backend CORS allows jarvis-p003.pages.dev (not github.io yet), so I answered locally. Add github.io to Render CORS or switch to Cloudflare Pages for full Phase 9 AI!',
+      reply: pick(['Ready whenever you are, Manova.', 'All set. Next command?', 'Standing by — just say the word.']),
       engineMode: 'watching',
     };
   }
-  if (/(vanakkam|hi\b|hello|hey|morning|ultron|jarvis)/i.test(lower)) {
+  if (/(what\s+(are\s+)?you\s+doing|enna\s+panra|status|how\s+are\s+you)/i.test(lower)) {
     return {
       action: { type: 'NONE' },
-      reply: `Vanakkam Manova! ${awayMode ? 'Autonomous active.' : '3D Core ready.'} Try "open tasks in left top", "show cricket score down under tasks", or drag the 3D engine 360°!`,
+      reply: `${awayMode ? 'Running autonomous checks' : 'Monitoring the 3D core'} — ${pendingApprovals.length} approvals waiting, ${learnedModules.length} learned modules ready.`,
       engineMode: 'thinking',
     };
   }
-  if (/(who\s+are\s+you|enna\s+nee|about)/i.test(lower)) {
+  if (/(what\s+can\s+you\s+do|help|commands|enna\s+mudiyum)/i.test(lower)) {
     return {
-      action: { type: 'SELECT_PART', partId: 'power' },
-      reply: 'Naan ULTRON by ProjectX. Real 3D WebGL core + visible chat + sandboxed module builder. Approvals locked until you say OK.',
+      action: { type: 'NONE' },
+      reply: 'Open/move/close cards (Tasks, Leads, Approvals), build sandboxed modules (Cricket, F1, Vodafone Idea, BTC, Weather, Timer, Calc), launch sites (YouTube), and inspect my 3D engine parts. Tap "Connect AI" above for free-form LLM reasoning.',
       engineMode: 'thinking',
     };
   }
-  if (/(status|update|enna\s+plan|brief)/i.test(lower)) {
+  if (/(vanakkam|hi\b|hello|hey|morning|ultron|jarvis|bro|machan)/i.test(lower)) {
     return {
       action: { type: 'NONE' },
-      reply: `3D Core nominal · ${pendingApprovals.length} approvals waiting · ${learnedModules.length} learned modules.`,
+      reply: pick(['Vanakkam Manova. What are we building?', 'Online and ready. What do you need?', 'Right here, Manova. Go ahead.']),
       engineMode: 'thinking',
     };
   }
 
-  // Clean honest fallback — NO fake counter widget!
+  // Concise honest fallback — points to the single Connect AI button instead of repeating paragraphs!
   return {
     action: { type: 'NONE' },
-    reply: `I heard: "${text}". For full free-form Tanglish AI chat, connect via jarvis-p003.pages.dev (or add this domain to Render CORS). Right now I can open core cards, sites like YouTube, or build Cricket / F1 / Crypto / Weather / Timer / Calc widgets!`,
-    engineMode: 'thinking',
+    reply: `That needs the live AI brain connected — tap "Connect AI" in the chat bar above (free-form reasoning isn't active in local mode).`,
+    engineMode: 'watching',
   };
 }
