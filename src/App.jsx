@@ -104,20 +104,16 @@ export default function App() {
   const [briefing, setBriefing] = useState(INITIAL_BRIEFING);
   const [workers, setWorkers] = useState(INITIAL_WORKERS);
   const [activity, setActivity] = useState(INITIAL_ACTIVITY);
-  const [messages, setMessages] = useState([
-    {
-      id: 'init-1',
-      role: 'ultron',
-      time: 'Live',
-      text: 'Vanakkam Manova! 3D ULTRON engine (.glb) live. Sign in once (top-right) to keep your Groq/Gemini AI brain & P003 memory connected automatically.',
-    },
-  ]);
+  const [messages, setMessages] = useState(() => {
+    try { return JSON.parse(localStorage.getItem('ultron-messages-v1') || '[]'); } catch { return []; }
+  });
 
   const [session, setSession] = useState(null);
   const [projectId, setProjectId] = useState(null);
   const [conversationId, setConversationId] = useState(null);
   const [aiState, setAiState] = useState('local'); // 'live' | 'needs-auth' | 'cors-blocked' | 'offline' | 'local'
   const [aiSetupOpen, setAiSetupOpen] = useState(false);
+  const [authChecked, setAuthChecked] = useState(false);
   const [isThinking, setIsThinking] = useState(false);
   const [chatExpanded, setChatExpanded] = useState(false);
 
@@ -153,7 +149,10 @@ export default function App() {
     if (ws.projectId) setProjectId(ws.projectId);
     if (ws.conversationId) setConversationId(ws.conversationId);
     if (ws.projects?.length) setProjects(ws.projects);
-    if (ws.messages?.length) setMessages(ws.messages);
+    if (ws.messages?.length) setMessages((prev) => {
+      const seen = new Set(ws.messages.map((m) => `${m.role}|${m.text}`));
+      return [...ws.messages, ...prev.filter((m) => !seen.has(`${m.role}|${m.text}`))].slice(-100);
+    });
     if (ws.tasks) setTasks(ws.tasks);
     if (ws.leads) setLeads(ws.leads);
     if (ws.approvals) setApprovals(ws.approvals);
@@ -170,6 +169,7 @@ export default function App() {
       const existing = await getActiveSession();
       if (!alive) return;
       setSession(existing);
+      setAuthChecked(true);
       await syncFromSupabase(existing);
     })();
 
@@ -193,6 +193,10 @@ export default function App() {
       // ignore
     }
   }, [cards]);
+
+  useEffect(() => {
+    try { localStorage.setItem('ultron-messages-v1', JSON.stringify(messages.slice(-100))); } catch {}
+  }, [messages]);
 
   useEffect(() => {
     try {
@@ -228,7 +232,7 @@ export default function App() {
   const pushMessage = useCallback(
     (text, extras = {}) => {
       setMessages((prev) => [
-        ...prev.slice(-39),
+        ...prev.slice(-99),
         { id: `a-${Date.now()}-${Math.random()}`, role: 'ultron', time: getTimeIST(), text, ...extras },
       ]);
       speakIfEnabled(text);
@@ -550,7 +554,7 @@ export default function App() {
       setInput('');
 
       setMessages((prev) => [
-        ...prev.slice(-39),
+        ...prev.slice(-99),
         { id: `u-${Date.now()}`, role: 'user', time: getTimeIST(), text: clean },
       ]);
 
@@ -1069,7 +1073,7 @@ export default function App() {
         />
       )}
 
-      {aiSetupOpen && (
+      {(aiSetupOpen || (authChecked && !session)) && (
         <AuthGate
           session={session}
           aiState={aiState}
@@ -1087,7 +1091,7 @@ export default function App() {
             setAiSetupOpen(false);
             pushMessage('Signed out cleanly. Local mode active.');
           }}
-          onClose={() => setAiSetupOpen(false)}
+          onClose={() => { if (session) setAiSetupOpen(false); }}
         />
       )}
 

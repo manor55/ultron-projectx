@@ -136,7 +136,7 @@ export default function BottomDock({
           onClick={onToggleAway}
         >
           <MonitorUp size={14} color={awayMode ? '#ff8c42' : undefined} />
-          <span>{awayMode ? 'Auto ON' : 'Take over'}</span>
+          <span>{awayMode ? 'Ultron watching' : 'I am leaving'}</span>
         </button>
 
         <div className="dock-status-label">

@@ -219,9 +219,15 @@ export function parseUltronCommand(rawText, ctx) {
   if (/(\.env|system32|\/etc\/|secret|api[_\s]?key|password|rm\s+-rf|delete\s+system|blocked\s+folder)/i.test(lower)) {
     return {
       action: { type: 'SELECT_PART', partId: 'monitor' },
-      reply: 'Denied Manova. Blocked folders & secrets hard-locked.',
+      reply: 'Denied sir. Blocked folders & secrets hard-locked.',
       engineMode: 'watching',
     };
+  }
+  if (/(send|reply|forward|write).*(email|mail)/i.test(lower) && /(manova|partner|manovamano444@gmail\.com|santhiyaroser@gmail\.com|to me|enakku)/i.test(lower)) {
+    return { action: { type: 'NONE' }, reply: '', engineMode: 'thinking' };
+  }
+  if (/(check|read|show|open).*(inbox|email|mail)/i.test(lower) && !/gmail/i.test(lower)) {
+    return { action: { type: 'NONE' }, reply: '', engineMode: 'thinking' };
   }
   if (/send\s+(email|mail|whatsapp|message|post)\s*(now|directly|without)/i.test(lower) || /auto\s*send/i.test(lower)) {
     return {
