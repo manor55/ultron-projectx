@@ -76,7 +76,7 @@ export default function App() {
       const saved = localStorage.getItem(STORAGE_KEY);
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed.map((c) => c.id === 'activity' ? { ...c, title: 'Ultron PC Logs' } : c);
       }
     } catch {
       // ignore
@@ -655,6 +655,17 @@ export default function App() {
             pushMessage(reply);
             break;
           }
+          case 'OPEN_YOUTUBE_CARD': {
+            const q = action.query || 'Tom and Jerry';
+            setCards((prev) => [...prev.filter((c) => c.id !== 'youtube'), { id: 'youtube', type: 'youtube', title: `YouTube — ${q}`, query: q, isOpen: true, isMinimized: false, x: 37.5, y: 14, w: 30, h: 40, z: 60 }]);
+            pushMessage(reply);
+            break;
+          }
+          case 'OPEN_CHART_CARD': {
+            setCards((prev) => [...prev.filter((c) => c.id !== 'chart'), { id: 'chart', type: 'chart', title: 'Ultron Chart', isOpen: true, isMinimized: false, x: 37.5, y: 14, w: 28, h: 36, z: 61 }]);
+            pushMessage(reply);
+            break;
+          }
           case 'UPDATE_CARD':
             zCounterRef.current += 1;
             updateCard(action.cardId, { ...action.patch, z: zCounterRef.current });
@@ -956,6 +967,20 @@ export default function App() {
           liveDot = true;
           body = <ChatCardBody messages={messages} />;
           break;
+        case 'youtube':
+          body = (
+            <div>
+              <iframe title="YouTube" style={{ width: '100%', height: 220, border: 0, borderRadius: 12 }} allow="autoplay; encrypted-media" allowFullScreen src={`https://www.youtube-nocookie.com/embed?listType=search&list=${encodeURIComponent(card.query || 'Tom and Jerry')}`} />
+              <a href={`https://www.youtube.com/results?search_query=${encodeURIComponent(card.query || '')}`} target="_blank" rel="noreferrer">Open in YouTube</a>
+            </div>
+          );
+          break;
+        case 'chart': {
+          const rows = [['Open tasks', tasks.filter((t) => !t.done).length], ['Leads', leads.length], ['Approvals', approvals.filter((a) => a.status === 'pending').length], ['Projects', projects.length]];
+          const max = Math.max(1, ...rows.map((r) => r[1]));
+          body = (<div>{rows.map(([label, v]) => (<div key={label} style={{ margin: '10px 0' }}><div>{label}: {v}</div><div style={{ height: 14, borderRadius: 7, background: '#f97316', width: `${Math.max(6, (v / max) * 100)}%` }} /></div>))}</div>);
+          break;
+        }
         default:
           body = <CustomCardBody card={card} />;
           break;

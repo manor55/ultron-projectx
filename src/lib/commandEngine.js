@@ -281,17 +281,15 @@ export function parseUltronCommand(rawText, ctx) {
   }
 
   // 4. Media / Cartoon / Video Search ("open tom and jerrrry in carrds", "play ...", "watch ...")
-  if (/(tom\s+and\s+jerr*y|cartoon|movie|song|music|video|watch|play)\b/i.test(lower) && !KNOWN_WIDGET_RE.test(lower)) {
+  if (/(youtube|tom\s+and\s+jerr*y|cartoon|movie|song|music|video|watch|play)\b/i.test(lower) && !KNOWN_WIDGET_RE.test(lower)) {
     const cleaned = text
       .replace(/^(open|show|play|watch|search|find)\s+/i, '')
       .replace(/\s+in\s+carr?ds?$/i, '')
       .replace(/jerr+y/i, 'jerry')
       .trim() || 'Tom and Jerry';
-    const ytUrl = `https://www.youtube.com/results?search_query=${encodeURIComponent(cleaned)}`;
     return {
-      action: { type: 'NONE' },
-      reply: `YouTube blocks embedding random searches inside cards — here is a direct link for "${cleaned}".`,
-      link: { label: `Watch "${cleaned}" ↗`, url: ytUrl },
+      action: { type: 'OPEN_YOUTUBE_CARD', query: cleaned.replace(/^youtube\s+/i, '').replace(/\s+card$/i, '') },
+      reply: `Opened YouTube card sir: ${cleaned}`,
       engineMode: 'watching',
     };
   }
@@ -362,6 +360,10 @@ export function parseUltronCommand(rawText, ctx) {
       reply: `Built dedicated share chart module — tap Review & Install to inspect & mount.`,
       engineMode: 'thinking',
     };
+  }
+
+  if (/\bchart\b/i.test(lower) && !STOCK_RE.test(subjectText)) {
+    return { action: { type: 'OPEN_CHART_CARD' }, reply: 'Opened chart card sir.', engineMode: 'watching' };
   }
 
   // 8. Built-In Core Cards (fuzzy typo tolerant)
