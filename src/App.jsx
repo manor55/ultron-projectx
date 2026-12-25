@@ -494,17 +494,20 @@ export default function App() {
       const next = typeof forceVal === 'boolean' ? forceVal : !awayMode;
       setAwayMode(next);
       if (next) {
-        await triggerAutonomousRun();
+        pushMessage('Seri sir, naan paakuren. Research start...');
+        const run = await triggerAutonomousRun();
         setEngineMode('executing');
         pushActivity('Autonomous mode activated (Hard Lock ON)', 'orange');
-        pushMessage('Autonomous mode ON Manova! Prep & research active — send panna un OK venum.');
+        const briefing = run?.results?.[0]?.briefing;
+        pushMessage(briefing ? `Sir, briefing: ${briefing}` : 'Sir, autonomous run mudiyala. Brain limit irukalam, apram try panren.');
+        if (session) await syncFromSupabase(session);
       } else {
         setEngineMode('watching');
         pushActivity('Switched to standby mode', 'green');
         pushMessage('Standing by across all projects.');
       }
     },
-    [awayMode, pushActivity, pushMessage]
+    [awayMode, pushActivity, pushMessage, session, syncFromSupabase]
   );
 
   const handleAddTask = useCallback(
