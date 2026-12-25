@@ -70,6 +70,35 @@ function getTimeIST() {
   }
 }
 
+function PcLiveBody({ session }) {
+  const [frame, setFrame] = useState(null);
+  const base = import.meta.env.VITE_API_URL || 'https://jarvis-backend-wiod.onrender.com';
+  const call = async (path, opts = {}) => {
+    const r = await fetch(`${base}${path}`, { ...opts, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session?.access_token || ''}` } });
+    return r.ok ? r.json() : null;
+  };
+  useEffect(() => {
+    let alive = true;
+    const tick = async () => { const f = await call('/api/pc/frame'); if (alive && f) setFrame(f); };
+    tick();
+    const id = setInterval(tick, 2000);
+    return () => { alive = false; clearInterval(id); };
+  }, [session]);
+  const control = (action) => call('/api/pc/control', { method: 'POST', body: JSON.stringify({ action }) });
+  if (!frame?.image) return <div>Sir, PC agent innum connect aagala. Unga PC-la ultron_pc_agent.py run pannunga.</div>;
+  return (
+    <div>
+      <div>{frame.title} — {frame.age_seconds}s ago</div>
+      <img alt="Ultron PC" style={{ width: '100%', borderRadius: 12 }} src={`data:image/jpeg;base64,${frame.image}`} />
+      <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
+        <button onClick={() => control('pause')}>Pause</button>
+        <button onClick={() => control('resume')}>Resume</button>
+        <button onClick={() => control('stop')}>Stop</button>
+      </div>
+    </div>
+  );
+}
+
 export default function App() {
   const [cards, setCards] = useState(() => {
     try {
@@ -669,6 +698,11 @@ export default function App() {
             pushMessage(reply);
             break;
           }
+          case 'OPEN_PC_CARD': {
+            setCards((prev) => [...prev.filter((c) => c.id !== 'pc'), { id: 'pc', type: 'pc', title: 'Ultron PC Live', isOpen: true, isMinimized: false, x: 30, y: 10, w: 40, h: 48, z: 62 }]);
+            pushMessage(reply);
+            break;
+          }
           case 'UPDATE_CARD':
             zCounterRef.current += 1;
             updateCard(action.cardId, { ...action.patch, z: zCounterRef.current });
@@ -969,6 +1003,9 @@ export default function App() {
         case 'chat':
           liveDot = true;
           body = <ChatCardBody messages={messages} />;
+          break;
+        case 'pc':
+          body = <PcLiveBody session={session} />;
           break;
         case 'youtube':
           body = (

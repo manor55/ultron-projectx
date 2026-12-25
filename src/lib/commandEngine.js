@@ -366,6 +366,10 @@ export function parseUltronCommand(rawText, ctx) {
     return { action: { type: 'OPEN_CHART_CARD' }, reply: 'Opened chart card sir.', engineMode: 'watching' };
   }
 
+  if (/(show|open).*(ultron pc|live view|pc screen)|^live view$/i.test(lower)) {
+    return { action: { type: 'OPEN_PC_CARD' }, reply: 'Opened Ultron PC live view sir.', engineMode: 'watching' };
+  }
+
   // 8. Built-In Core Cards (fuzzy typo tolerant)
   const builtinOnly = CARD_ALIASES.find((a) => fuzzyMatchWord(subjectText.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean), a.words));
   const isOpenMove = /(open|show|display|create|make|build|add|spawn|new|move|shift|put|place|tab|card|kaatu|vachu)/i.test(lower);
