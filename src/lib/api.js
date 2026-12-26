@@ -77,7 +77,7 @@ export async function sendChatMessage(message, { projectId, conversationId } = {
 
   try {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 35000);
+    const timer = setTimeout(() => controller.abort(), 90000);
     const res = await fetch(`${API_BASE}/api/chat`, {
       method: 'POST',
       headers: {

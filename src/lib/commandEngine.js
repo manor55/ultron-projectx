@@ -78,7 +78,7 @@ function fuzzyMatchWord(tokens, targets) {
       const tgt = rawTgt.toLowerCase();
       if (tok === tgt || rawTok === tgt) return true;
       if (tgt.length >= 6 && (editDist(tok, tgt) <= 2 || editDist(rawTok, tgt) <= 2)) return true;
-      if (tgt.length >= 4 && editDist(tok, tgt) <= 1) return true;
+      if (tgt.length >= 5 && tok.length >= 5 && editDist(tok, tgt) <= 1) return true;
     }
   }
   return false;
@@ -383,7 +383,7 @@ export function parseUltronCommand(rawText, ctx) {
         engineMode: 'thinking',
       };
     }
-    if (isOpenMove || text.split(/\s+/).length <= 3) {
+    if (isOpenMove) {
       const existingCard = cards.find((c) => c.id === builtinId);
       const size = findSize(subjectText);
       const { coords, desc } = resolvePlacement(text, cards, learnedModules, builtinId, size?.w || existingCard?.w || 22.5, size?.h || existingCard?.h || 32);
