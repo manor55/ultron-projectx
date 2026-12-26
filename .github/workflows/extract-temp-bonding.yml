@@ -1,0 +1,34 @@
+name: Extract temp bonding
+on:
+  push:
+    paths:
+      - '.github/workflows/extract-temp-bonding.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: write
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract overlay only
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test -f ultron-bonding.zip
+          unzip -Z1 ultron-bonding.zip | grep -v '/$' | sort | tee /tmp/zip-list.txt
+          printf '%s\n' 'src/lib/api.js' 'src/lib/commandEngine.js' > /tmp/expected.txt
+          diff -u /tmp/expected.txt /tmp/zip-list.txt
+          unzip -o ultron-bonding.zip 'src/lib/commandEngine.js' 'src/lib/api.js' -d .
+          rm -f ultron-bonding.zip .github/workflows/extract-temp-bonding.yml
+          test -f src/lib/commandEngine.js
+          test -f src/lib/api.js
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git status --short
+          git commit -m "Deploy: extract ultron-bonding.zip overlay (commandEngine, api)"
+          git push
+          gh workflow run deploy.yml --ref main || true
