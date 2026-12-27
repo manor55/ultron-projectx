@@ -134,6 +134,7 @@ export default function App() {
   const [workers, setWorkers] = useState(INITIAL_WORKERS);
   const [activity, setActivity] = useState(INITIAL_ACTIVITY);
   const [chatLogOpen, setChatLogOpen] = useState(false);
+  const [chatLogSize, setChatLogSize] = useState('full');
   const [messages, setMessages] = useState(() => {
     try { return JSON.parse(localStorage.getItem('ultron-messages-v1') || '[]'); } catch { return []; }
   });
@@ -1164,10 +1165,16 @@ export default function App() {
 
       <button onClick={() => setChatLogOpen(true)} style={{ position: 'fixed', top: 64, right: 16, zIndex: 60, background: '#f97316', color: '#111', border: 0, borderRadius: 999, padding: '8px 14px', fontWeight: 700, cursor: 'pointer' }}>Full Chat Log</button>
       {chatLogOpen && (
-        <div style={{ position: 'fixed', inset: 0, zIndex: 80, background: '#0a0a0a', color: '#fff', overflowY: 'auto', padding: '20px 16px 90px' }}>
+        <div style={{ position: 'fixed', left: 0, right: 0, bottom: 0, top: chatLogSize === 'full' ? 0 : chatLogSize === 'half' ? '50%' : '75%', zIndex: 80, background: '#0a0a0a', color: '#fff', overflowY: 'auto', padding: '20px 16px 90px', borderTop: '2px solid #f97316' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', maxWidth: 900, margin: '0 auto 16px' }}>
             <h2 style={{ margin: 0 }}>ULTRON Full Chat Log</h2>
-            <button onClick={() => setChatLogOpen(false)} style={{ background: '#f97316', color: '#111', border: 0, borderRadius: 999, padding: '8px 16px', fontWeight: 700, cursor: 'pointer' }}>Close</button>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <button onClick={() => setChatLogSize('full')} style={{ background: chatLogSize === 'full' ? '#f97316' : '#374151', color: '#fff', border: 0, borderRadius: 999, padding: '8px 14px', fontWeight: 700, cursor: 'pointer' }}>Full</button>
+              <button onClick={() => setChatLogSize('half')} style={{ background: chatLogSize === 'half' ? '#f97316' : '#374151', color: '#fff', border: 0, borderRadius: 999, padding: '8px 14px', fontWeight: 700, cursor: 'pointer' }}>Half</button>
+              <button onClick={() => setChatLogSize('low')} style={{ background: chatLogSize === 'low' ? '#f97316' : '#374151', color: '#fff', border: 0, borderRadius: 999, padding: '8px 14px', fontWeight: 700, cursor: 'pointer' }}>Low</button>
+              <button onClick={() => { const txt = messages.map((m) => `${m.role === 'user' ? 'Manova' : 'ULTRON'} [${m.time || ''}] ${m.text}`).join('\n'); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], { type: 'text/plain' })); a.download = 'ultron-chat-log.txt'; a.click(); }} style={{ background: '#374151', color: '#fff', border: 0, borderRadius: 999, padding: '8px 14px', fontWeight: 700, cursor: 'pointer' }}>Download Log</button>
+              <button onClick={() => setChatLogOpen(false)} style={{ background: '#f97316', color: '#111', border: 0, borderRadius: 999, padding: '8px 16px', fontWeight: 700, cursor: 'pointer' }}>Back</button>
+            </div>
           </div>
           <div style={{ maxWidth: 900, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 10 }}>
             {messages.map((m) => (
