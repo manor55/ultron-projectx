@@ -135,6 +135,7 @@ export default function App() {
   const [activity, setActivity] = useState(INITIAL_ACTIVITY);
   const [chatLogOpen, setChatLogOpen] = useState(false);
   const [chatLogSize, setChatLogSize] = useState('full');
+  const [chatSize, setChatSize] = useState('half');
   const [messages, setMessages] = useState(() => {
     try { return JSON.parse(localStorage.getItem('ultron-messages-v1') || '[]'); } catch { return []; }
   });
@@ -1165,13 +1166,10 @@ export default function App() {
 
       <button onClick={() => setChatLogOpen(true)} style={{ position: 'fixed', top: 64, right: 16, zIndex: 60, background: '#f97316', color: '#111', border: 0, borderRadius: 999, padding: '8px 14px', fontWeight: 700, cursor: 'pointer' }}>Full Chat Log</button>
       {chatLogOpen && (
-        <div style={{ position: 'fixed', left: 0, right: 0, bottom: 0, top: chatLogSize === 'full' ? 0 : chatLogSize === 'half' ? '50%' : '75%', zIndex: 80, background: '#0a0a0a', color: '#fff', overflowY: 'auto', padding: '20px 16px 90px', borderTop: '2px solid #f97316' }}>
+        <div style={{ position: 'fixed', left: 0, right: 0, bottom: 0, top: 0, zIndex: 80, background: '#0a0a0a', color: '#fff', overflowY: 'auto', padding: '20px 16px 90px', borderTop: '2px solid #f97316' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', maxWidth: 900, margin: '0 auto 16px', position: 'sticky', top: 0, background: '#0a0a0a', padding: '10px 0', zIndex: 5, flexWrap: 'wrap', gap: 10 }}>
             <h2 style={{ margin: 0 }}>ULTRON Full Chat Log</h2>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              <button onClick={() => setChatLogSize('full')} style={{ background: chatLogSize === 'full' ? '#f97316' : '#374151', color: '#fff', border: 0, borderRadius: 999, padding: '8px 14px', fontWeight: 700, cursor: 'pointer' }}>Full</button>
-              <button onClick={() => setChatLogSize('half')} style={{ background: chatLogSize === 'half' ? '#f97316' : '#374151', color: '#fff', border: 0, borderRadius: 999, padding: '8px 14px', fontWeight: 700, cursor: 'pointer' }}>Half</button>
-              <button onClick={() => setChatLogSize('low')} style={{ background: chatLogSize === 'low' ? '#f97316' : '#374151', color: '#fff', border: 0, borderRadius: 999, padding: '8px 14px', fontWeight: 700, cursor: 'pointer' }}>Low</button>
               <button onClick={() => { const txt = messages.map((m) => `${m.role === 'user' ? 'Manova' : 'ULTRON'} [${m.time || ''}] ${m.text}`).join('\n'); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], { type: 'text/plain' })); a.download = 'ultron-chat-log.txt'; a.click(); }} style={{ background: '#374151', color: '#fff', border: 0, borderRadius: 999, padding: '8px 14px', fontWeight: 700, cursor: 'pointer' }}>Download Log</button>
               <button onClick={() => setChatLogOpen(false)} style={{ background: '#f97316', color: '#111', border: 0, borderRadius: 999, padding: '8px 16px', fontWeight: 700, cursor: 'pointer' }}>Back</button>
             </div>
@@ -1220,6 +1218,13 @@ export default function App() {
         onQuickSpawn={() => setDrawerOpen((v) => !v)}
         inputRef={inputRef}
         chatFeedSlot={
+          <div>
+            <div style={{ display: 'flex', gap: 6, justifyContent: 'flex-end', marginBottom: 6 }}>
+              {['full','half','low'].map((z) => (
+                <button key={z} onClick={() => setChatSize(z)} style={{ background: chatSize === z ? '#f97316' : '#374151', color: '#fff', border: 0, borderRadius: 999, padding: '4px 12px', fontWeight: 700, cursor: 'pointer', textTransform: 'capitalize' }}>{z}</button>
+              ))}
+            </div>
+            <div style={{ height: chatSize === 'full' ? '70vh' : chatSize === 'half' ? '35vh' : '16vh', overflowY: 'auto' }}>
           <ChatFeed
             messages={messages}
             expanded={chatExpanded}
@@ -1237,6 +1242,8 @@ export default function App() {
             }}
             onOpenAiSetup={() => setAiSetupOpen(true)}
           />
+            </div>
+          </div>
         }
       />
     </div>
