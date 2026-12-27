@@ -133,6 +133,7 @@ export default function App() {
   const [briefing, setBriefing] = useState(INITIAL_BRIEFING);
   const [workers, setWorkers] = useState(INITIAL_WORKERS);
   const [activity, setActivity] = useState(INITIAL_ACTIVITY);
+  const [chatLogOpen, setChatLogOpen] = useState(false);
   const [messages, setMessages] = useState(() => {
     try { return JSON.parse(localStorage.getItem('ultron-messages-v1') || '[]'); } catch { return []; }
   });
@@ -180,7 +181,7 @@ export default function App() {
     if (ws.projects?.length) setProjects(ws.projects);
     if (ws.messages?.length) setMessages((prev) => {
       const seen = new Set(ws.messages.map((m) => `${m.role}|${m.text}`));
-      return [...ws.messages, ...prev.filter((m) => !seen.has(`${m.role}|${m.text}`))].slice(-100);
+      return [...ws.messages, ...prev.filter((m) => !seen.has(`${m.role}|${m.text}`))].slice(-500);
     });
     if (ws.tasks) setTasks(ws.tasks);
     if (ws.leads) setLeads(ws.leads);
@@ -224,7 +225,7 @@ export default function App() {
   }, [cards]);
 
   useEffect(() => {
-    try { localStorage.setItem('ultron-messages-v1', JSON.stringify(messages.slice(-100))); } catch {}
+    try { localStorage.setItem('ultron-messages-v1', JSON.stringify(messages.slice(-500))); } catch {}
   }, [messages]);
 
   useEffect(() => {
@@ -261,7 +262,7 @@ export default function App() {
   const pushMessage = useCallback(
     (text, extras = {}) => {
       setMessages((prev) => [
-        ...prev.slice(-99),
+        ...prev.slice(-499),
         { id: `a-${Date.now()}-${Math.random()}`, role: 'ultron', time: getTimeIST(), text, ...extras },
       ]);
       speakIfEnabled(text);
@@ -586,7 +587,7 @@ export default function App() {
       setInput('');
 
       setMessages((prev) => [
-        ...prev.slice(-99),
+        ...prev.slice(-499),
         { id: `u-${Date.now()}`, role: 'user', time: getTimeIST(), text: clean },
       ]);
 
@@ -1158,6 +1159,26 @@ export default function App() {
           }}
           onClose={() => { if (session) setAiSetupOpen(false); }}
         />
+      )}
+
+
+      <button onClick={() => setChatLogOpen(true)} style={{ position: 'fixed', top: 64, right: 16, zIndex: 60, background: '#f97316', color: '#111', border: 0, borderRadius: 999, padding: '8px 14px', fontWeight: 700, cursor: 'pointer' }}>Full Chat Log</button>
+      {chatLogOpen && (
+        <div style={{ position: 'fixed', inset: 0, zIndex: 80, background: '#0a0a0a', color: '#fff', overflowY: 'auto', padding: '20px 16px 90px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', maxWidth: 900, margin: '0 auto 16px' }}>
+            <h2 style={{ margin: 0 }}>ULTRON Full Chat Log</h2>
+            <button onClick={() => setChatLogOpen(false)} style={{ background: '#f97316', color: '#111', border: 0, borderRadius: 999, padding: '8px 16px', fontWeight: 700, cursor: 'pointer' }}>Close</button>
+          </div>
+          <div style={{ maxWidth: 900, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 10 }}>
+            {messages.map((m) => (
+              <div key={m.id} style={{ alignSelf: m.role === 'user' ? 'flex-end' : 'flex-start', maxWidth: '85%', background: m.role === 'user' ? '#7c2d12' : '#1f2937', borderRadius: 16, padding: '10px 14px' }}>
+                <div style={{ fontSize: 12, opacity: 0.75, marginBottom: 4 }}>{m.role === 'user' ? 'Manova' : 'ULTRON'} · {m.time || ''}</div>
+                <div style={{ whiteSpace: 'pre-wrap', lineHeight: 1.5 }}>{m.text}</div>
+              </div>
+            ))}
+            {messages.length === 0 && <div>No chat yet sir.</div>}
+          </div>
+        </div>
       )}
 
       <BottomDock

@@ -198,7 +198,7 @@ export async function loadP003Workspace(session) {
           .select('*')
           .eq('conversation_id', out.conversationId)
           .order('created_at', { ascending: true })
-          .limit(60);
+          .limit(500);
 
         if (Array.isArray(msgRows) && msgRows.length > 0) {
           out.messages = msgRows.map((m) => ({
