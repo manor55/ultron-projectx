@@ -280,6 +280,17 @@ export function parseUltronCommand(rawText, ctx) {
     }
   }
 
+  // PC browser commands go to backend (Ultron PC agent), not cards/popups
+  if (/(browser|pc)/i.test(lower) && /(open|go|pannu|show)/i.test(lower) && !/live view/i.test(lower)) {
+    return { action: { type: 'NONE' }, reply: '', engineMode: 'executing' };
+  }
+  if (/youtube/i.test(lower) && /(open|pannu)/i.test(lower) && !/card/i.test(lower)) {
+    return { action: { type: 'NONE' }, reply: '', engineMode: 'executing' };
+  }
+  if (/^(workflow|website)$/i.test(lower.trim()) || /go to website/i.test(lower)) {
+    return { action: { type: 'NONE' }, reply: '', engineMode: 'executing' };
+  }
+
   // 4. Media / Cartoon / Video Search ("open tom and jerrrry in carrds", "play ...", "watch ...")
   if (/(youtube|tom\s+and\s+jerr*y|cartoon|movie|song|music|video|watch|play)\b/i.test(lower) && !KNOWN_WIDGET_RE.test(lower)) {
     const cleaned = text
