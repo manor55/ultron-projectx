@@ -1166,7 +1166,7 @@ export default function App() {
       <button onClick={() => setChatLogOpen(true)} style={{ position: 'fixed', top: 64, right: 16, zIndex: 60, background: '#f97316', color: '#111', border: 0, borderRadius: 999, padding: '8px 14px', fontWeight: 700, cursor: 'pointer' }}>Full Chat Log</button>
       {chatLogOpen && (
         <div style={{ position: 'fixed', left: 0, right: 0, bottom: 0, top: chatLogSize === 'full' ? 0 : chatLogSize === 'half' ? '50%' : '75%', zIndex: 80, background: '#0a0a0a', color: '#fff', overflowY: 'auto', padding: '20px 16px 90px', borderTop: '2px solid #f97316' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', maxWidth: 900, margin: '0 auto 16px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', maxWidth: 900, margin: '0 auto 16px', position: 'sticky', top: 0, background: '#0a0a0a', padding: '10px 0', zIndex: 5, flexWrap: 'wrap', gap: 10 }}>
             <h2 style={{ margin: 0 }}>ULTRON Full Chat Log</h2>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               <button onClick={() => setChatLogSize('full')} style={{ background: chatLogSize === 'full' ? '#f97316' : '#374151', color: '#fff', border: 0, borderRadius: 999, padding: '8px 14px', fontWeight: 700, cursor: 'pointer' }}>Full</button>
