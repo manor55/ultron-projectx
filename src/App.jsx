@@ -1169,7 +1169,7 @@ export default function App() {
 
       <button onClick={() => setChatLogOpen(true)} style={{ position: 'fixed', top: 64, right: 16, zIndex: 60, background: '#f97316', color: '#111', border: 0, borderRadius: 999, padding: '8px 14px', fontWeight: 700, cursor: 'pointer' }}>Full Chat Log</button>
       {chatLogOpen && (
-        <div style={{ position: 'fixed', left: 0, right: 0, bottom: 0, top: 0, zIndex: 100, background: '#0a0a0a', color: '#fff', overflowY: 'auto', padding: '20px 16px 90px', borderTop: '2px solid #f97316' }}>
+        <div style={{ position: 'fixed', left: 0, right: 0, bottom: 0, top: 0, zIndex: 210, background: '#0a0a0a', color: '#fff', overflowY: 'auto', padding: '20px 16px 90px', borderTop: '2px solid #f97316' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', maxWidth: 900, margin: '0 auto 16px', position: 'sticky', top: 0, background: '#0a0a0a', padding: '10px 0', zIndex: 5, flexWrap: 'wrap', gap: 10 }}>
             <h2 style={{ margin: 0 }}>ULTRON Full Chat Log</h2>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -1191,7 +1191,7 @@ export default function App() {
 
 
       {viewMode === 'workspace' && (
-        <div style={{ position: 'fixed', inset: 0, zIndex: 90, background: '#0D0D0F', color: '#fff', display: 'flex', flexDirection: 'column', fontFamily: 'system-ui, sans-serif' }}>
+        <div style={{ position: 'fixed', inset: 0, zIndex: 200, background: '#0D0D0F', color: '#fff', display: 'flex', flexDirection: 'column', fontFamily: 'system-ui, sans-serif' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px 16px', borderBottom: '1px solid #26262b', flexWrap: 'wrap', gap: 10 }}>
             <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
               <b>ULTRON <span style={{ color: '#f97316' }}>BY PROJECTX</span></b>
