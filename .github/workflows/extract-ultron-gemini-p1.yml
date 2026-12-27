@@ -17,15 +17,15 @@ jobs:
           set -e
           ls -la
           test -f ultron-gemini-p1.zip
-          unzip -l ultron-gemini-p1.zip | head -n 100
-          unzip -l ultron-gemini-p1.zip | grep -q "index.html"
+          unzip -l ultron-gemini-p1.zip
+          unzip -l ultron-gemini-p1.zip | grep -q "src/App.jsx"
           cp -a .github /tmp/github-backup
           unzip -o ultron-gemini-p1.zip
           rm -rf .github
           cp -a /tmp/github-backup .github
           rm -f ultron-gemini-p1.zip
           rm -f .github/workflows/extract-ultron-gemini-p1.yml
-          test -f index.html
+          test -f src/App.jsx
           test -f .github/workflows/deploy.yml
           git status --short
       - name: Commit extracted files
