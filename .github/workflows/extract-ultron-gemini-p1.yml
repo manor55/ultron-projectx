@@ -1,0 +1,37 @@
+name: Extract Ultron Gemini P1 Zip
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/extract-ultron-gemini-p1.yml'
+permissions:
+  contents: write
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract zip preserving .github
+        run: |
+          set -e
+          ls -la
+          test -f ultron-gemini-p1.zip
+          unzip -l ultron-gemini-p1.zip | head -n 100
+          unzip -l ultron-gemini-p1.zip | grep -q "index.html"
+          cp -a .github /tmp/github-backup
+          unzip -o ultron-gemini-p1.zip
+          rm -rf .github
+          cp -a /tmp/github-backup .github
+          rm -f ultron-gemini-p1.zip
+          rm -f .github/workflows/extract-ultron-gemini-p1.yml
+          test -f index.html
+          test -f .github/workflows/deploy.yml
+          git status --short
+      - name: Commit extracted files
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Deploy Ultron Gemini P1 frontend (zip overlay preserving .github/workflows)" || echo "No changes"
+          git push
