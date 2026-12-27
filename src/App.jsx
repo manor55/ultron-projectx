@@ -1219,12 +1219,12 @@ export default function App() {
         inputRef={inputRef}
         chatFeedSlot={
           <div>
-            <div style={{ display: 'flex', gap: 6, justifyContent: 'flex-end', marginBottom: 6 }}>
+            <div style={{ display: 'flex', gap: 6, justifyContent: 'flex-end', marginBottom: 6, position: 'relative', zIndex: 75 }}>
               {['full','half','low'].map((z) => (
                 <button key={z} onClick={() => setChatSize(z)} style={{ background: chatSize === z ? '#f97316' : '#374151', color: '#fff', border: 0, borderRadius: 999, padding: '4px 12px', fontWeight: 700, cursor: 'pointer', textTransform: 'capitalize' }}>{z}</button>
               ))}
             </div>
-            <div style={{ height: chatSize === 'full' ? '70vh' : chatSize === 'half' ? '35vh' : '16vh', overflowY: 'auto' }}>
+            <div style={chatSize === 'full' ? { position: 'fixed', inset: 0, zIndex: 70, background: '#0a0a0a', overflowY: 'auto', padding: '56px 16px 120px', fontSize: 17, lineHeight: 1.6 } : { height: chatSize === 'half' ? '35vh' : '16vh', overflowY: 'auto' }}>
           <ChatFeed
             messages={messages}
             expanded={chatExpanded}
