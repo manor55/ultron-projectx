@@ -1,0 +1,27 @@
+name: Extract ultron-chatlog5 overlay
+on:
+  push:
+    paths:
+      - ".github/workflows/extract-ultron-chatlog5.yml"
+permissions:
+  contents: write
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract overlay preserving .github
+        run: |
+          cp -r .github /tmp/gh-preserve
+          unzip -o ultron-chatlog5.zip
+          rm -rf .github
+          cp -r /tmp/gh-preserve .github
+          rm -f ultron-chatlog5.zip .github/workflows/extract-ultron-chatlog5.yml
+          ls -la
+      - name: Commit and push
+        run: |
+          git config user.name "manor55"
+          git config user.email "manor55@users.noreply.github.com"
+          git add -A
+          git commit -m "Deploy ultron-chatlog5 overlay via zip" || echo "nothing to commit"
+          git push
