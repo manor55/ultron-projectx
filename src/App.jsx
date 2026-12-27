@@ -136,6 +136,9 @@ export default function App() {
   const [chatLogOpen, setChatLogOpen] = useState(false);
   const [chatLogSize, setChatLogSize] = useState('full');
   const [chatSize, setChatSize] = useState('half');
+  const [viewMode, setViewMode] = useState('workspace');
+  const lastSubmitRef = React.useRef(0);
+  const submitOnce = (text) => { const now = Date.now(); if (now - lastSubmitRef.current < 800) return; lastSubmitRef.current = now; executeCommand(text); };
   const [messages, setMessages] = useState(() => {
     try { return JSON.parse(localStorage.getItem('ultron-messages-v1') || '[]'); } catch { return []; }
   });
@@ -1186,6 +1189,71 @@ export default function App() {
         </div>
       )}
 
+
+      {viewMode === 'workspace' && (
+        <div style={{ position: 'fixed', inset: 0, zIndex: 65, background: '#0D0D0F', color: '#fff', display: 'flex', flexDirection: 'column', fontFamily: 'system-ui, sans-serif' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px 16px', borderBottom: '1px solid #26262b', flexWrap: 'wrap', gap: 10 }}>
+            <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
+              <b>ULTRON <span style={{ color: '#f97316' }}>BY PROJECTX</span></b>
+              <button onClick={() => setViewMode('workspace')} style={{ background: '#f97316', color: '#111', border: 0, borderRadius: 999, padding: '6px 14px', fontWeight: 700, cursor: 'pointer' }}>Workspace</button>
+              <button onClick={() => setViewMode('3d')} style={{ background: '#26262b', color: '#fff', border: 0, borderRadius: 999, padding: '6px 14px', fontWeight: 700, cursor: 'pointer' }}>3D Core</button>
+            </div>
+            <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+              <span>Approvals {pendingApprovals.length}</span><span>Tasks {openTasksCount}</span><span>Manova CONNECTED</span>
+              <button onClick={() => setChatLogOpen(true)} style={{ background: '#f97316', color: '#111', border: 0, borderRadius: 999, padding: '6px 14px', fontWeight: 700, cursor: 'pointer' }}>Full Chat Log</button>
+            </div>
+          </div>
+          <div style={{ flex: 1, display: 'flex', minHeight: 0 }}>
+            <div style={{ flex: '0 0 68%', display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+              <div style={{ flex: 1, overflowY: 'auto', padding: '20px 28px', fontSize: 16, lineHeight: 1.65 }}>
+                {messages.slice(-100).map((m) => (
+                  <div key={m.id} style={{ marginBottom: 22 }}>
+                    <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: 1, color: m.role === 'user' ? '#fff' : '#f97316' }}>{m.role === 'user' ? 'MANO' : 'ULTRON'} <span style={{ opacity: .5, fontWeight: 400 }}>{m.time || ''}</span></div>
+                    <div style={{ whiteSpace: 'pre-wrap' }}>{m.text}</div>
+                  </div>
+                ))}
+              </div>
+              <div style={{ padding: '10px 16px', borderTop: '1px solid #26262b' }}>
+                <div style={{ display: 'flex', gap: 8, marginBottom: 10, flexWrap: 'wrap' }}>
+                  {['Draft for Approval','Task List','Tell Partner','I am leaving'].map((q) => (
+                    <button key={q} onClick={() => q === 'I am leaving' ? handleToggleAway() : setInput(q === 'Tell Partner' ? 'tell partner ' : q.toLowerCase() + ' ')} style={{ background: '#1c1c20', color: '#fff', border: '1px solid #333', borderRadius: 999, padding: '6px 12px', cursor: 'pointer' }}>{q}</button>
+                  ))}
+                </div>
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <input value={input} onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && input.trim()) { submitOnce(input); setInput(''); } }} placeholder='Ask ULTRON anything... (e.g. "tell partner...")' style={{ flex: 1, background: '#1c1c20', color: '#fff', border: '1px solid #333', borderRadius: 14, padding: '14px 16px', fontSize: 16 }} />
+                  <button onClick={toggleMic} style={{ background: '#26262b', color: '#fff', border: 0, borderRadius: 14, padding: '0 16px', cursor: 'pointer' }}>Mic</button>
+                  <button onClick={() => { if (input.trim()) { submitOnce(input); setInput(''); } }} style={{ background: '#f97316', color: '#111', border: 0, borderRadius: 14, padding: '0 22px', fontWeight: 800, cursor: 'pointer' }}>Send</button>
+                </div>
+              </div>
+            </div>
+            <div style={{ flex: '0 0 32%', borderLeft: '1px solid #26262b', overflowY: 'auto', padding: 16 }}>
+              <div style={{ background: '#151518', border: '1px solid #26262b', borderRadius: 16, padding: 16, marginBottom: 16 }}>
+                <b>3D Core Monitor</b>
+                <p style={{ opacity: .7 }}>Engine core active. No Live View.</p>
+                <button onClick={() => setViewMode('3d')} style={{ background: '#26262b', color: '#fff', border: 0, borderRadius: 999, padding: '6px 14px', cursor: 'pointer' }}>Expand 3D View</button>
+              </div>
+              <h3>Approvals Queue ({pendingApprovals.length})</h3>
+              {pendingApprovals.slice(0, 8).map((a) => (
+                <button key={a.id} onClick={() => { setOverlayOpen(true); setSelectedApprovalId(a.id); }} style={{ display: 'block', width: '100%', textAlign: 'left', background: '#151518', color: '#fff', border: '1px solid #26262b', borderRadius: 12, padding: 12, marginBottom: 8, cursor: 'pointer' }}>{a.title || a.kind || 'Approval'} <span style={{ color: '#f97316' }}>Pending</span></button>
+              ))}
+              <h3>Tasks &amp; Leads ({openTasksCount})</h3>
+              {tasks.slice(0, 12).map((t) => (
+                <label key={t.id} style={{ display: 'block', padding: '8px 0', borderBottom: '1px solid #1f1f23' }}>
+                  <input type="checkbox" checked={!!t.done} onChange={() => setTasks((prev) => prev.map((x) => x.id === t.id ? { ...x, done: !x.done } : x))} /> {t.title}
+                </label>
+              ))}
+              <div style={{ marginTop: 18, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                <button onClick={() => handleToggleAway()} style={{ background: '#26262b', color: '#fff', border: 0, borderRadius: 999, padding: '8px 14px', cursor: 'pointer' }}>I am leaving (Auto Mode)</button>
+                <span>Learned: {learnedModules.length}</span><span>No Live View</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+      {viewMode === '3d' && (
+        <button onClick={() => setViewMode('workspace')} style={{ position: 'fixed', top: 64, left: 16, zIndex: 66, background: '#f97316', color: '#111', border: 0, borderRadius: 999, padding: '8px 16px', fontWeight: 800, cursor: 'pointer' }}>Workspace</button>
+      )}
+
       <BottomDock
         input={input}
         onInputChange={setInput}
@@ -1219,11 +1287,6 @@ export default function App() {
         inputRef={inputRef}
         chatFeedSlot={
           <div>
-            <div style={{ display: 'flex', gap: 6, justifyContent: 'flex-end', marginBottom: 6, position: 'relative', zIndex: 75 }}>
-              {['full','half','low'].map((z) => (
-                <button key={z} onClick={() => setChatSize(z)} style={{ background: chatSize === z ? '#f97316' : '#374151', color: '#fff', border: 0, borderRadius: 999, padding: '4px 12px', fontWeight: 700, cursor: 'pointer', textTransform: 'capitalize' }}>{z}</button>
-              ))}
-            </div>
             <div style={chatSize === 'full' ? { position: 'fixed', inset: 0, zIndex: 70, background: '#0a0a0a', overflowY: 'auto', padding: '56px 16px 120px', fontSize: 17, lineHeight: 1.6 } : { height: chatSize === 'half' ? '35vh' : '16vh', overflowY: 'auto' }}>
           <ChatFeed
             messages={messages}
