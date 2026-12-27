@@ -378,7 +378,7 @@ export function parseUltronCommand(rawText, ctx) {
   }
 
   if (/(show|open).*(ultron pc|live view|pc screen)|^live view$/i.test(lower)) {
-    return { action: { type: 'OPEN_PC_CARD' }, reply: 'Opened Ultron PC live view sir.', engineMode: 'watching' };
+    return { action: { type: 'NONE' }, reply: 'Sir, PC live view remove panniten. Bandwidth save. Site open panna sollunga, PC browser-la open panren.', engineMode: 'watching' };
   }
 
   // 8. Built-In Core Cards (fuzzy typo tolerant)

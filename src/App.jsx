@@ -1008,7 +1008,7 @@ export default function App() {
           body = <ChatCardBody messages={messages} />;
           break;
         case 'pc':
-          body = <PcLiveBody session={session} />;
+          body = <div style={{padding:12}}>PC live view removed sir. Bandwidth save.</div>;
           break;
         case 'youtube':
           body = (
