@@ -185,7 +185,7 @@ export default function App() {
     if (ws.projectId) setProjectId(ws.projectId);
     if (ws.conversationId) setConversationId(ws.conversationId);
     if (ws.projects?.length) setProjects(ws.projects);
-    if (ws.messages?.length) setMessages(ws.messages.slice(-500));
+    if (ws.messages?.length) setMessages((prev) => { const seen = new Set(ws.messages.map((m) => `${m.role}|${m.text}`)); const recent = prev.filter((m) => m.ts && Date.now() - Date.parse(m.ts) < 300000 && !seen.has(`${m.role}|${m.text}`)); return [...ws.messages, ...recent].sort((a,b)=>String(a.ts||'').localeCompare(String(b.ts||''))).slice(-500); });
     if (ws.tasks) setTasks(ws.tasks);
     if (ws.leads) setLeads(ws.leads);
     if (ws.approvals) setApprovals(ws.approvals);
@@ -270,7 +270,7 @@ export default function App() {
     (text, extras = {}) => {
       setMessages((prev) => [
         ...prev.slice(-499),
-        { id: `a-${Date.now()}-${Math.random()}`, role: 'ultron', time: getTimeIST(), text, ...extras },
+        { id: `a-${Date.now()}-${Math.random()}`, ts: new Date().toISOString(), role: 'ultron', time: getTimeIST(), text, ...extras },
       ]);
       speakIfEnabled(text);
     },
@@ -595,7 +595,7 @@ export default function App() {
 
       setMessages((prev) => [
         ...prev.slice(-499),
-        { id: `u-${Date.now()}`, role: 'user', time: getTimeIST(), text: clean },
+        { id: `u-${Date.now()}`, ts: new Date().toISOString(), role: 'user', time: getTimeIST(), text: clean },
       ]);
 
       const tickM=clean.toLowerCase().match(/\b(un)?tick\b.*?(first|second|third|fourth|\d+)?/);
