@@ -185,10 +185,7 @@ export default function App() {
     if (ws.projectId) setProjectId(ws.projectId);
     if (ws.conversationId) setConversationId(ws.conversationId);
     if (ws.projects?.length) setProjects(ws.projects);
-    if (ws.messages?.length) setMessages((prev) => {
-      const seen = new Set(ws.messages.map((m) => `${m.role}|${m.text}`));
-      return [...ws.messages, ...prev.filter((m) => !seen.has(`${m.role}|${m.text}`))].sort((a,b)=>String(a.ts||'9999').localeCompare(String(b.ts||'9999'))).slice(-500);
-    });
+    if (ws.messages?.length) setMessages(ws.messages.slice(-500));
     if (ws.tasks) setTasks(ws.tasks);
     if (ws.leads) setLeads(ws.leads);
     if (ws.approvals) setApprovals(ws.approvals);
