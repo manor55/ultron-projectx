@@ -1,0 +1,30 @@
+name: extract-ultron-workspace5
+on:
+  push:
+    paths:
+      - '.github/workflows/extract-ultron-workspace5.yml'
+permissions:
+  contents: write
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract overlay preserving .github
+        run: |
+          cp -r .github /tmp/github-backup
+          python3 - <<'PY'
+          import zipfile
+          with zipfile.ZipFile('ultron-workspace5.zip') as z:
+              for name in z.namelist():
+                  print(name)
+              z.extractall('.')
+          PY
+          rm -rf .github
+          cp -r /tmp/github-backup .github
+          rm -f ultron-workspace5.zip .github/workflows/extract-ultron-workspace5.yml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git diff --cached --quiet || git commit -m "Extract ultron-workspace5 overlay preserving .github"
+          git push
