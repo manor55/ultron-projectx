@@ -1,0 +1,33 @@
+name: Extract ultron-workspace6 overlay
+on:
+  push:
+    paths:
+      - '.github/workflows/extract-ultron-workspace6.yml'
+permissions:
+  contents: write
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract overlay preserving .github
+        run: |
+          set -e
+          mkdir -p /tmp/overlay
+          unzip -o ultron-workspace6.zip -d /tmp/overlay
+          echo '--- overlay contents ---'
+          find /tmp/overlay -type f | sort
+          SRC=/tmp/overlay
+          if [ ! -f "$SRC/index.html" ]; then
+            FOUND=$(find /tmp/overlay -maxdepth 2 -name index.html | head -1)
+            if [ -n "$FOUND" ]; then SRC=$(dirname "$FOUND"); fi
+          fi
+          echo "SRC=$SRC"
+          rsync -a --exclude '.git' --exclude '.github' "$SRC"/ ./
+          rm -f ultron-workspace6.zip .github/workflows/extract-ultron-workspace6.yml
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          git status --short
+          git commit -m 'Extract ultron-workspace6 overlay preserving .github' || echo 'nothing to commit'
+          git push
