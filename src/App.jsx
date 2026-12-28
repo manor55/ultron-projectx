@@ -143,7 +143,6 @@ export default function App() {
   const [messages, setMessages] = useState(() => {
     try { return JSON.parse(localStorage.getItem('ultron-messages-v1') || '[]'); } catch { return []; }
   });
-  React.useEffect(() => { const el = chatScrollRef.current; if (el) el.scrollTop = el.scrollHeight; }, [messages, viewMode]);
 
   const [session, setSession] = useState(null);
   const [projectId, setProjectId] = useState(null);
@@ -222,6 +221,10 @@ export default function App() {
       sub?.data?.subscription?.unsubscribe?.();
     };
   }, [syncFromSupabase]);
+  React.useEffect(() => { const el = chatScrollRef.current; if (el) el.scrollTop = el.scrollHeight; }, [messages, viewMode]);
+
+  React.useEffect(() => { const id = setInterval(() => { if (session) syncFromSupabase(session); }, 20000); return () => clearInterval(id); }, [session]);
+
 
   useEffect(() => {
     try {
@@ -1092,11 +1095,11 @@ export default function App() {
         resetOrbitSignal={resetOrbitSignal}
       />
 
-      <main style={viewMode === '3d' ? { display: 'none' } : undefined} className="workspace-layer desktop-cards-layer" aria-label="ULTRON Floating Workspace">
+      {viewMode === '3d' ? null : <main className="workspace-layer desktop-cards-layer" aria-label="ULTRON Floating Workspace">
         {openCards.map(renderCard)}
-      </main>
+      </main>}
 
-      {openCards.length > 0 && (
+      {viewMode !== '3d' && openCards.length > 0 && (
         <main className="mobile-feed-layer" aria-label="ULTRON Mobile Workspace">
           {openCards.map(renderCard)}
         </main>
@@ -1201,7 +1204,7 @@ export default function App() {
               <button onClick={() => setViewMode('3d')} style={{ background: '#26262b', color: '#fff', border: 0, borderRadius: 999, padding: '6px 14px', fontWeight: 700, cursor: 'pointer' }}>3D Core</button>
             </div>
             <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-              {!isMobile && <><span>Approvals {pendingApprovals.length}</span><span>Tasks {openTasksCount}</span><span>Manova CONNECTED</span></>}
+              {!isMobile && <><span>Approvals {pendingApprovals.length}</span><span>Tasks {openTasksCount}</span><span>{session?.user?.email?.startsWith('santhiya') ? 'Partner' : 'Manova'} CONNECTED</span></>}
               <button onClick={() => setChatLogOpen(true)} style={{ background: '#f97316', color: '#111', border: 0, borderRadius: 999, padding: '6px 14px', fontWeight: 700, cursor: 'pointer' }}>Full Chat Log</button>
             </div>
           </div>
@@ -1210,7 +1213,7 @@ export default function App() {
               <div ref={chatScrollRef} style={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', wordBreak: 'break-word', padding: isMobile ? '14px 16px' : '20px 28px', fontSize: isMobile ? 15 : 16, lineHeight: 1.65 }}>
                 {messages.slice(-100).map((m) => (
                   <div key={m.id} style={{ marginBottom: 22 }}>
-                    <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: 1, color: m.role === 'user' ? '#fff' : '#f97316' }}>{m.role === 'user' ? 'MANO' : 'ULTRON'} <span style={{ opacity: .5, fontWeight: 400 }}>{m.time || ''}</span></div>
+                    <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: 1, color: m.role === 'user' ? '#fff' : '#f97316' }}>{m.role === 'user' ? (session?.user?.email?.startsWith('santhiya') ? 'PARTNER' : 'MANO') : 'ULTRON'} <span style={{ opacity: .5, fontWeight: 400 }}>{m.time || ''}</span></div>
                     <div style={{ whiteSpace: 'pre-wrap' }}>{String(m.text).split('[SCREEN')[0]}</div>
                   </div>
                 ))}
