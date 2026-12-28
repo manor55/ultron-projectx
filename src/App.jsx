@@ -1092,7 +1092,7 @@ export default function App() {
         resetOrbitSignal={resetOrbitSignal}
       />
 
-      <main className="workspace-layer desktop-cards-layer" aria-label="ULTRON Floating Workspace">
+      <main style={viewMode === '3d' ? { display: 'none' } : undefined} className="workspace-layer desktop-cards-layer" aria-label="ULTRON Floating Workspace">
         {openCards.map(renderCard)}
       </main>
 
