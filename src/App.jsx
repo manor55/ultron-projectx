@@ -139,11 +139,11 @@ export default function App() {
   const [viewMode, setViewMode] = useState('workspace');
   const lastSubmitRef = React.useRef(0);
   const chatScrollRef = React.useRef(null);
-  React.useEffect(() => { const el = chatScrollRef.current; if (el) el.scrollTop = el.scrollHeight; }, [messages, viewMode]);
   const submitOnce = (text) => { const now = Date.now(); if (now - lastSubmitRef.current < 800) return; lastSubmitRef.current = now; executeCommand(text); };
   const [messages, setMessages] = useState(() => {
     try { return JSON.parse(localStorage.getItem('ultron-messages-v1') || '[]'); } catch { return []; }
   });
+  React.useEffect(() => { const el = chatScrollRef.current; if (el) el.scrollTop = el.scrollHeight; }, [messages, viewMode]);
 
   const [session, setSession] = useState(null);
   const [projectId, setProjectId] = useState(null);
