@@ -1215,7 +1215,7 @@ export default function App() {
               </div>
               <div style={{ padding: '10px 16px', borderTop: '1px solid #26262b' }}>
                 <div style={{ display: 'flex', gap: 8, marginBottom: 10, flexWrap: 'wrap' }}>
-                  {['Draft for Approval','Task List','Tell Partner','I am leaving'].map((q) => (
+                  {(isMobile ? [`Approvals ${pendingApprovals.length}`,`Tasks ${openTasksCount}`,`Learned ${learnedModules.length}`,'I am leaving'] : ['Draft for Approval','Task List','Tell Partner','I am leaving']).map((q) => (
                     <button key={q} onClick={() => q === 'I am leaving' ? handleToggleAway() : setInput(q === 'Tell Partner' ? 'tell partner ' : q.toLowerCase() + ' ')} style={{ background: '#1c1c20', color: '#fff', border: '1px solid #333', borderRadius: 999, padding: '6px 12px', cursor: 'pointer' }}>{q}</button>
                   ))}
                 </div>
