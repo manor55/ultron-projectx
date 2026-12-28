@@ -138,6 +138,8 @@ export default function App() {
   const [chatSize, setChatSize] = useState('half');
   const [viewMode, setViewMode] = useState('workspace');
   const lastSubmitRef = React.useRef(0);
+  const chatScrollRef = React.useRef(null);
+  React.useEffect(() => { const el = chatScrollRef.current; if (el) el.scrollTop = el.scrollHeight; }, [messages, viewMode]);
   const submitOnce = (text) => { const now = Date.now(); if (now - lastSubmitRef.current < 800) return; lastSubmitRef.current = now; executeCommand(text); };
   const [messages, setMessages] = useState(() => {
     try { return JSON.parse(localStorage.getItem('ultron-messages-v1') || '[]'); } catch { return []; }
@@ -1167,7 +1169,7 @@ export default function App() {
       )}
 
 
-      <button onClick={() => setChatLogOpen(true)} style={{ position: 'fixed', top: 64, right: 16, zIndex: 60, background: '#f97316', color: '#111', border: 0, borderRadius: 999, padding: '8px 14px', fontWeight: 700, cursor: 'pointer' }}>Full Chat Log</button>
+      {viewMode === '3d' ? null : <button onClick={() => setChatLogOpen(true)} style={{ display: 'none', position: 'fixed', top: 64, right: 16, zIndex: 60, background: '#f97316', color: '#111', border: 0, borderRadius: 999, padding: '8px 14px', fontWeight: 700, cursor: 'pointer' }}>Full Chat Log</button>}
       {chatLogOpen && (
         <div style={{ position: 'fixed', left: 0, right: 0, bottom: 0, top: 0, zIndex: 210, background: '#0a0a0a', color: '#fff', overflowY: 'auto', padding: '20px 16px 90px', borderTop: '2px solid #f97316' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', maxWidth: 900, margin: '0 auto 16px', position: 'sticky', top: 0, background: '#0a0a0a', padding: '10px 0', zIndex: 5, flexWrap: 'wrap', gap: 10 }}>
@@ -1191,7 +1193,7 @@ export default function App() {
 
 
       {viewMode === 'workspace' && (
-        <div style={{ position: 'fixed', inset: 0, zIndex: 200, background: '#0D0D0F', color: '#fff', display: 'flex', flexDirection: 'column', fontFamily: 'system-ui, sans-serif' }}>
+        <div style={{ position: 'fixed', inset: 0, zIndex: 200, background: '#0D0D0F', color: '#fff', display: 'flex', flexDirection: 'column', overflowX: 'hidden', maxWidth: '100vw', boxSizing: 'border-box', fontFamily: 'system-ui, sans-serif' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: isMobile ? '8px 10px' : '12px 16px', borderBottom: '1px solid #26262b', flexWrap: 'wrap', gap: 10 }}>
             <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
               <b style={{ fontSize: isMobile ? 15 : 18, whiteSpace: 'nowrap' }}>ULTRON <span style={{ color: '#f97316' }}>PROJECTX</span></b>
@@ -1205,7 +1207,7 @@ export default function App() {
           </div>
           <div style={{ flex: 1, display: 'flex', minHeight: 0 }}>
             <div style={{ flex: isMobile ? '1 1 100%' : '0 0 68%', display: 'flex', flexDirection: 'column', minWidth: 0 }}>
-              <div style={{ flex: 1, overflowY: 'auto', padding: isMobile ? '14px 16px' : '20px 28px', fontSize: isMobile ? 15 : 16, lineHeight: 1.65 }}>
+              <div ref={chatScrollRef} style={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', wordBreak: 'break-word', padding: isMobile ? '14px 16px' : '20px 28px', fontSize: isMobile ? 15 : 16, lineHeight: 1.65 }}>
                 {messages.slice(-100).map((m) => (
                   <div key={m.id} style={{ marginBottom: 22 }}>
                     <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: 1, color: m.role === 'user' ? '#fff' : '#f97316' }}>{m.role === 'user' ? 'MANO' : 'ULTRON'} <span style={{ opacity: .5, fontWeight: 400 }}>{m.time || ''}</span></div>
@@ -1254,7 +1256,7 @@ export default function App() {
         <button onClick={() => setViewMode('workspace')} style={{ position: 'fixed', top: 64, left: 16, zIndex: 66, background: '#f97316', color: '#111', border: 0, borderRadius: 999, padding: '8px 16px', fontWeight: 800, cursor: 'pointer' }}>Workspace</button>
       )}
 
-      {viewMode === '3d' && (<BottomDock
+      {false && (<BottomDock
         input={input}
         onInputChange={setInput}
         onSubmit={executeCommand}
