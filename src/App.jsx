@@ -1192,20 +1192,20 @@ export default function App() {
 
       {viewMode === 'workspace' && (
         <div style={{ position: 'fixed', inset: 0, zIndex: 200, background: '#0D0D0F', color: '#fff', display: 'flex', flexDirection: 'column', fontFamily: 'system-ui, sans-serif' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px 16px', borderBottom: '1px solid #26262b', flexWrap: 'wrap', gap: 10 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: isMobile ? '8px 10px' : '12px 16px', borderBottom: '1px solid #26262b', flexWrap: 'wrap', gap: 10 }}>
             <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
-              <b>ULTRON <span style={{ color: '#f97316' }}>BY PROJECTX</span></b>
+              <b style={{ fontSize: isMobile ? 15 : 18, whiteSpace: 'nowrap' }}>ULTRON <span style={{ color: '#f97316' }}>PROJECTX</span></b>
               <button onClick={() => setViewMode('workspace')} style={{ background: '#f97316', color: '#111', border: 0, borderRadius: 999, padding: '6px 14px', fontWeight: 700, cursor: 'pointer' }}>Workspace</button>
               <button onClick={() => setViewMode('3d')} style={{ background: '#26262b', color: '#fff', border: 0, borderRadius: 999, padding: '6px 14px', fontWeight: 700, cursor: 'pointer' }}>3D Core</button>
             </div>
             <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-              <span>Approvals {pendingApprovals.length}</span><span>Tasks {openTasksCount}</span><span>Manova CONNECTED</span>
+              {!isMobile && <><span>Approvals {pendingApprovals.length}</span><span>Tasks {openTasksCount}</span><span>Manova CONNECTED</span></>}
               <button onClick={() => setChatLogOpen(true)} style={{ background: '#f97316', color: '#111', border: 0, borderRadius: 999, padding: '6px 14px', fontWeight: 700, cursor: 'pointer' }}>Full Chat Log</button>
             </div>
           </div>
           <div style={{ flex: 1, display: 'flex', minHeight: 0 }}>
             <div style={{ flex: isMobile ? '1 1 100%' : '0 0 68%', display: 'flex', flexDirection: 'column', minWidth: 0 }}>
-              <div style={{ flex: 1, overflowY: 'auto', padding: '20px 28px', fontSize: 16, lineHeight: 1.65 }}>
+              <div style={{ flex: 1, overflowY: 'auto', padding: isMobile ? '14px 16px' : '20px 28px', fontSize: isMobile ? 15 : 16, lineHeight: 1.65 }}>
                 {messages.slice(-100).map((m) => (
                   <div key={m.id} style={{ marginBottom: 22 }}>
                     <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: 1, color: m.role === 'user' ? '#fff' : '#f97316' }}>{m.role === 'user' ? 'MANO' : 'ULTRON'} <span style={{ opacity: .5, fontWeight: 400 }}>{m.time || ''}</span></div>
@@ -1254,7 +1254,7 @@ export default function App() {
         <button onClick={() => setViewMode('workspace')} style={{ position: 'fixed', top: 64, left: 16, zIndex: 66, background: '#f97316', color: '#111', border: 0, borderRadius: 999, padding: '8px 16px', fontWeight: 800, cursor: 'pointer' }}>Workspace</button>
       )}
 
-      <BottomDock
+      {viewMode === '3d' && (<BottomDock
         input={input}
         onInputChange={setInput}
         onSubmit={executeCommand}
@@ -1308,7 +1308,7 @@ export default function App() {
             </div>
           </div>
         }
-      />
+      />)}
     </div>
   );
 }
