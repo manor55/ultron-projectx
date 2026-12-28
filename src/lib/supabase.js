@@ -203,7 +203,7 @@ export async function loadP003Workspace(session) {
         if (Array.isArray(msgRows) && msgRows.length > 0) {
           out.messages = msgRows.map((m) => ({
             id: m.id,
-            role: m.role === 'user' ? 'user' : 'ultron',
+            role: m.sender === 'jarvis' ? 'ultron' : 'user', ts: m.created_at,
             time: fmtTime(m.created_at),
             text: m.content || m.message || m.text || '',
           }));
