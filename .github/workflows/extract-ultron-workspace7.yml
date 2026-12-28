@@ -1,0 +1,46 @@
+name: Extract ultron-workspace7 overlay
+on:
+  push:
+    paths:
+      - .github/workflows/extract-ultron-workspace7.yml
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract overlay preserving .github
+        run: |
+          python3 - <<'PY'
+          import zipfile, shutil, pathlib
+          z = zipfile.ZipFile('ultron-workspace7.zip')
+          print('\n'.join(z.namelist()))
+          dest = pathlib.Path('/tmp/overlay')
+          if dest.exists():
+              shutil.rmtree(dest)
+          dest.mkdir(parents=True)
+          z.extractall(dest)
+          entries = [p for p in dest.iterdir() if p.name != '__MACOSX']
+          root = dest
+          if len(entries) == 1 and entries[0].is_dir() and not (dest / 'src').exists() and not (dest / 'index.html').exists():
+              root = entries[0]
+          print('overlay root', root)
+          for src in root.rglob('*'):
+              rel = src.relative_to(root)
+              if rel.parts and rel.parts[0] in ('.github', '__MACOSX'):
+                  continue
+              if src.is_dir():
+                  continue
+              target = pathlib.Path(rel)
+              target.parent.mkdir(parents=True, exist_ok=True)
+              shutil.copy2(src, target)
+              print('copied', rel)
+          PY
+          rm -f ultron-workspace7.zip .github/workflows/extract-ultron-workspace7.yml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git diff --cached --quiet || git commit -m "Extract ultron-workspace7 overlay preserving .github"
+          git push
