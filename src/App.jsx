@@ -780,7 +780,7 @@ export default function App() {
       }
 
       // Call REAL Phase 9 AI Brain backend (Groq openai/gpt-oss-120b -> Gemini fallback)!
-      if (aiState === 'live' && session) {
+      if (session) {
         setIsThinking(true);
         const live = await sendChatMessage(clean+'\n[SCREEN tasks='+tasks.map((t,i)=>(i+1)+'.'+t.title+' '+(t.done?'done':'todo')).join('; ')+' approvals='+approvals.length+']', { projectId, conversationId });
         setIsThinking(false);
@@ -798,7 +798,7 @@ export default function App() {
           return;
         }
         if (live?.reason) {
-          pushMessage(`Live AI returned an error (${live.reason}). Check Render CORS / backend status.`);
+          pushMessage(`Live AI returned an error (${live.reason}). Backend check panren, marupadi try pannunga sir.`);
           return;
         }
       }

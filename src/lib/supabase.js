@@ -197,11 +197,11 @@ export async function loadP003Workspace(session) {
           .from('messages')
           .select('*')
           .eq('conversation_id', out.conversationId)
-          .order('created_at', { ascending: true })
+          .order('created_at', { ascending: false })
           .limit(500);
 
         if (Array.isArray(msgRows) && msgRows.length > 0) {
-          out.messages = msgRows.map((m) => ({
+          out.messages = [...msgRows].reverse().map((m) => ({
             id: m.id,
             role: m.sender === 'jarvis' ? 'ultron' : 'user', ts: m.created_at,
             time: fmtTime(m.created_at),
