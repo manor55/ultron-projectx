@@ -1193,7 +1193,7 @@ export default function App() {
 
 
       {viewMode === 'workspace' && (
-        <div style={{ position: 'fixed', inset: 0, zIndex: 200, background: '#0D0D0F', color: '#fff', display: 'flex', flexDirection: 'column', overflowX: 'hidden', maxWidth: '100vw', boxSizing: 'border-box', fontFamily: 'system-ui, sans-serif' }}>
+        <div style={{ position: 'fixed', inset: 0, zIndex: 200, background: '#0a0a0b', color: '#fff', display: 'flex', flexDirection: 'column', overflowX: 'hidden', maxWidth: '100vw', boxSizing: 'border-box', fontFamily: 'system-ui, sans-serif' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: isMobile ? '8px 10px' : '12px 16px', borderBottom: '1px solid #26262b', flexWrap: 'wrap', gap: 10 }}>
             <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
               <b style={{ fontSize: isMobile ? 15 : 18, whiteSpace: 'nowrap' }}>ULTRON <span style={{ color: '#f97316' }}>PROJECTX</span></b>
@@ -1230,11 +1230,11 @@ export default function App() {
             </div>
             <div style={{ display: isMobile ? 'none' : 'block', flex: '0 0 32%', borderLeft: '1px solid #26262b', overflowY: 'auto', padding: 16 }}>
               <div style={{ background: '#151518', border: '1px solid #26262b', borderRadius: 16, padding: 16, marginBottom: 16 }}>
-                <b>3D Core Monitor</b>
+                <b>PROJECTX VAULT // ARCHIVE</b>
                 <p style={{ opacity: .7 }}>Engine core active. No Live View.</p>
                 <button onClick={() => setViewMode('3d')} style={{ background: '#26262b', color: '#fff', border: 0, borderRadius: 999, padding: '6px 14px', cursor: 'pointer' }}>Expand 3D View</button>
               </div>
-              <h3>Approvals Queue ({pendingApprovals.length})</h3>
+              <h3>APPROVALS QUEUE ({pendingApprovals.length})</h3>
               {pendingApprovals.slice(0, 8).map((a) => (
                 <button key={a.id} onClick={() => { setOverlayOpen(true); setSelectedApprovalId(a.id); }} style={{ display: 'block', width: '100%', textAlign: 'left', background: '#151518', color: '#fff', border: '1px solid #26262b', borderRadius: 12, padding: 12, marginBottom: 8, cursor: 'pointer' }}>{a.title || a.kind || 'Approval'} <span style={{ color: '#f97316' }}>Pending</span></button>
               ))}
