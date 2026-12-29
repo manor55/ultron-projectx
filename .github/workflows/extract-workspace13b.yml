@@ -1,0 +1,39 @@
+name: extract-workspace13b
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract overlay preserving .github
+        run: |
+          set -e
+          cp -a .github /tmp/gh-backup
+          rm -rf /tmp/ov && mkdir -p /tmp/ov
+          unzip -o ultron-workspace13.zip -d /tmp/ov
+          echo "zip contents:"
+          find /tmp/ov -type f | head -100
+          SRC=/tmp/ov
+          if [ ! -e "$SRC/package.json" ] && [ ! -e "$SRC/src" ] && [ ! -e "$SRC/App.jsx" ] && [ ! -e "$SRC/index.html" ] && [ ! -e "$SRC/lib" ] && [ ! -e "$SRC/functions" ]; then
+            COUNT=$(find /tmp/ov -mindepth 1 -maxdepth 1 -type d | wc -l)
+            FILES=$(find /tmp/ov -mindepth 1 -maxdepth 1 -type f | wc -l)
+            if [ "$COUNT" = "1" ] && [ "$FILES" = "0" ]; then
+              SRC=$(find /tmp/ov -mindepth 1 -maxdepth 1 -type d | head -1)
+            fi
+          fi
+          echo "overlay root: $SRC"
+          rsync -a --exclude '.github' --exclude '.git' "$SRC"/ ./
+          rm -rf .github
+          cp -a /tmp/gh-backup .github
+          rm -f ultron-workspace13.zip .github/workflows/extract-workspace13b.yml
+          git status --short
+      - name: Commit overlay
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Deploy ultron-workspace13 overlay (preserving .github)" || echo "nothing to commit"
+          git push
