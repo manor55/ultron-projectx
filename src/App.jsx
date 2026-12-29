@@ -72,7 +72,7 @@ function getTimeIST() {
 
 function PcLiveBody({ session }) {
   const [frame, setFrame] = useState(null);
-  const base = import.meta.env.VITE_API_URL || 'https://jarvis-backend-wiod.onrender.com';
+  const base = 'https://jarvis-backend-production-a997ede9.up.railway.app';
   const call = async (path, opts = {}) => {
     const r = await fetch(`${base}${path}`, { ...opts, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session?.access_token || ''}` } });
     return r.ok ? r.json() : null;

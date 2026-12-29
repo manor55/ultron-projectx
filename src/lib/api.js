@@ -16,7 +16,7 @@ import { getActiveSession } from './supabase';
 const API_BASE =
   import.meta.env.VITE_API_URL ||
   import.meta.env.VITE_API_BASE_URL ||
-  'https://jarvis-backend-wiod.onrender.com';
+  'https://jarvis-backend-production-a997ede9.up.railway.app';
 
 export function getApiBaseUrl() {
   return API_BASE;
