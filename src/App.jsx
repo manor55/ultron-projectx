@@ -1026,7 +1026,7 @@ export default function App() {
         case 'chart': {
           const rows = [['Open tasks', tasks.filter((t) => !t.done).length], ['Leads', leads.length], ['Approvals', approvals.filter((a) => a.status === 'pending').length], ['Projects', projects.length]];
           const max = Math.max(1, ...rows.map((r) => r[1]));
-          body = (<div>{rows.map(([label, v]) => (<div key={label} style={{ margin: '10px 0' }}><div>{label}: {v}</div><div style={{ height: 14, borderRadius: 7, background: '#f97316', width: `${Math.max(6, (v / max) * 100)}%` }} /></div>))}</div>);
+          body = (<div>{rows.map(([label, v]) => (<div key={label} style={{ margin: '10px 0' }}><div>{label}: {v}</div><div style={{ height: 14, borderRadius: 7, background: '#10B981', width: `${Math.max(6, (v / max) * 100)}%` }} /></div>))}</div>);
           break;
         }
         default:
@@ -1169,14 +1169,14 @@ export default function App() {
       )}
 
 
-      {viewMode === '3d' ? null : <button onClick={() => setChatLogOpen(true)} style={{ display: 'none', position: 'fixed', top: 64, right: 16, zIndex: 60, background: '#f97316', color: '#111', border: 0, borderRadius: 999, padding: '8px 14px', fontWeight: 700, cursor: 'pointer' }}>Full Chat Log</button>}
+      {viewMode === '3d' ? null : <button onClick={() => setChatLogOpen(true)} style={{ display: 'none', position: 'fixed', top: 64, right: 16, zIndex: 60, background: '#10B981', color: '#111', border: 0, borderRadius: 999, padding: '8px 14px', fontWeight: 700, cursor: 'pointer' }}>Full Chat Log</button>}
       {chatLogOpen && (
-        <div style={{ position: 'fixed', left: 0, right: 0, bottom: 0, top: 0, zIndex: 210, background: '#0a0a0a', color: '#fff', overflowY: 'auto', padding: '20px 16px 90px', borderTop: '2px solid #f97316' }}>
+        <div style={{ position: 'fixed', left: 0, right: 0, bottom: 0, top: 0, zIndex: 210, background: '#0a0a0a', color: '#fff', overflowY: 'auto', padding: '20px 16px 90px', borderTop: '2px solid #10B981' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', maxWidth: 900, margin: '0 auto 16px', position: 'sticky', top: 0, background: '#0a0a0a', padding: '10px 0', zIndex: 5, flexWrap: 'wrap', gap: 10 }}>
             <h2 style={{ margin: 0 }}>ULTRON Full Chat Log</h2>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               <button onClick={() => { const txt = messages.map((m) => `${m.role === 'user' ? 'Manova' : 'ULTRON'} [${m.time || ''}] ${m.text}`).join('\n'); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], { type: 'text/plain' })); a.download = 'ultron-chat-log.txt'; a.click(); }} style={{ background: '#374151', color: '#fff', border: 0, borderRadius: 999, padding: '8px 14px', fontWeight: 700, cursor: 'pointer' }}>Download Log</button>
-              <button onClick={() => setChatLogOpen(false)} style={{ background: '#f97316', color: '#111', border: 0, borderRadius: 999, padding: '8px 16px', fontWeight: 700, cursor: 'pointer' }}>Back</button>
+              <button onClick={() => setChatLogOpen(false)} style={{ background: '#10B981', color: '#111', border: 0, borderRadius: 999, padding: '8px 16px', fontWeight: 700, cursor: 'pointer' }}>Back</button>
             </div>
           </div>
           <div style={{ maxWidth: 900, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -1193,16 +1193,16 @@ export default function App() {
 
 
       {viewMode === 'workspace' && (
-        <div style={{ position: 'fixed', inset: 0, zIndex: 200, background: '#0a0a0b', color: '#fff', display: 'flex', flexDirection: 'column', overflowX: 'hidden', maxWidth: '100vw', boxSizing: 'border-box', fontFamily: 'system-ui, sans-serif' }}>
+        <div style={{ position: 'fixed', inset: 0, zIndex: 200, background: '#09090B', color: '#fff', display: 'flex', flexDirection: 'column', overflowX: 'hidden', maxWidth: '100vw', boxSizing: 'border-box', fontFamily: 'system-ui, sans-serif' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: isMobile ? '8px 10px' : '12px 16px', borderBottom: '1px solid #26262b', flexWrap: 'wrap', gap: 10 }}>
             <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
-              <b style={{ fontSize: isMobile ? 15 : 18, whiteSpace: 'nowrap' }}>ULTRON <span style={{ color: '#f97316' }}>PROJECTX</span></b>
-              <button onClick={() => setViewMode('workspace')} style={{ background: '#f97316', color: '#111', border: 0, borderRadius: 999, padding: '6px 14px', fontWeight: 700, cursor: 'pointer' }}>Workspace</button>
+              <b style={{ fontSize: isMobile ? 15 : 18, whiteSpace: 'nowrap' }}>ULTRON <span style={{ color: '#10B981' }}>PROJECTX</span></b>
+              <button onClick={() => setViewMode('workspace')} style={{ background: '#10B981', color: '#111', border: 0, borderRadius: 999, padding: '6px 14px', fontWeight: 700, cursor: 'pointer' }}>Workspace</button>
               <button onClick={() => setViewMode('3d')} style={{ background: '#26262b', color: '#fff', border: 0, borderRadius: 999, padding: '6px 14px', fontWeight: 700, cursor: 'pointer' }}>3D Core</button>
             </div>
             <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
               {!isMobile && <><span>Approvals {pendingApprovals.length}</span><span>Tasks {openTasksCount}</span><span>{session?.user?.email?.startsWith('santhiya') ? 'Partner' : 'Manova'} CONNECTED</span></>}
-              <button onClick={() => setChatLogOpen(true)} style={{ background: '#f97316', color: '#111', border: 0, borderRadius: 999, padding: '6px 14px', fontWeight: 700, cursor: 'pointer' }}>Full Chat Log</button>
+              <button onClick={() => setChatLogOpen(true)} style={{ background: '#10B981', color: '#111', border: 0, borderRadius: 999, padding: '6px 14px', fontWeight: 700, cursor: 'pointer' }}>Full Chat Log</button>
             </div>
           </div>
           <div style={{ flex: 1, display: 'flex', minHeight: 0 }}>
@@ -1210,7 +1210,7 @@ export default function App() {
               <div ref={chatScrollRef} style={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', wordBreak: 'break-word', padding: isMobile ? '14px 16px' : '20px 28px', fontSize: isMobile ? 15 : 16, lineHeight: 1.65 }}>
                 {messages.slice(-100).map((m) => (
                   <div key={m.id} style={{ marginBottom: 22 }}>
-                    <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: 1, color: m.role === 'user' ? '#fff' : '#f97316' }}>{m.role === 'user' ? (session?.user?.email?.startsWith('santhiya') ? 'PARTNER' : 'MANO') : 'ULTRON'} <span style={{ opacity: .5, fontWeight: 400 }}>{m.time || ''}</span></div>
+                    <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: 1, color: m.role === 'user' ? '#fff' : '#10B981' }}>{m.role === 'user' ? (session?.user?.email?.startsWith('santhiya') ? 'PARTNER' : 'MANO') : 'ULTRON'} <span style={{ opacity: .5, fontWeight: 400 }}>{m.time || ''}</span></div>
                     <div style={{ whiteSpace: 'pre-wrap' }}>{String(m.text).split('[SCREEN')[0]}</div>
                   </div>
                 ))}
@@ -1224,19 +1224,19 @@ export default function App() {
                 <div style={{ display: 'flex', gap: 8 }}>
                   <input value={input} onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && input.trim()) { submitOnce(input); setInput(''); } }} placeholder='Ask ULTRON anything... (e.g. "tell partner...")' style={{ flex: 1, background: '#1c1c20', color: '#fff', border: '1px solid #333', borderRadius: 14, padding: '14px 16px', fontSize: 16 }} />
                   <button onClick={toggleMic} style={{ background: '#26262b', color: '#fff', border: 0, borderRadius: 14, padding: '0 16px', cursor: 'pointer' }}>Mic</button>
-                  <button onClick={() => { if (input.trim()) { submitOnce(input); setInput(''); } }} style={{ background: '#f97316', color: '#111', border: 0, borderRadius: 14, padding: '0 22px', fontWeight: 800, cursor: 'pointer' }}>Send</button>
+                  <button onClick={() => { if (input.trim()) { submitOnce(input); setInput(''); } }} style={{ background: '#10B981', color: '#111', border: 0, borderRadius: 14, padding: '0 22px', fontWeight: 800, cursor: 'pointer' }}>Send</button>
                 </div>
               </div>
             </div>
             <div style={{ display: isMobile ? 'none' : 'block', flex: '0 0 32%', borderLeft: '1px solid #26262b', overflowY: 'auto', padding: 16 }}>
               <div style={{ background: '#151518', border: '1px solid #26262b', borderRadius: 16, padding: 16, marginBottom: 16 }}>
-                <b>PROJECTX VAULT // ARCHIVE</b>
+                <b>3D Core Monitor // P03</b>
                 <p style={{ opacity: .7 }}>Engine core active. No Live View.</p>
                 <button onClick={() => setViewMode('3d')} style={{ background: '#26262b', color: '#fff', border: 0, borderRadius: 999, padding: '6px 14px', cursor: 'pointer' }}>Expand 3D View</button>
               </div>
               <h3>APPROVALS QUEUE ({pendingApprovals.length})</h3>
               {pendingApprovals.slice(0, 8).map((a) => (
-                <button key={a.id} onClick={() => { setOverlayOpen(true); setSelectedApprovalId(a.id); }} style={{ display: 'block', width: '100%', textAlign: 'left', background: '#151518', color: '#fff', border: '1px solid #26262b', borderRadius: 12, padding: 12, marginBottom: 8, cursor: 'pointer' }}>{a.title || a.kind || 'Approval'} <span style={{ color: '#f97316' }}>Pending</span></button>
+                <button key={a.id} onClick={() => { setOverlayOpen(true); setSelectedApprovalId(a.id); }} style={{ display: 'block', width: '100%', textAlign: 'left', background: '#151518', color: '#fff', border: '1px solid #26262b', borderRadius: 12, padding: 12, marginBottom: 8, cursor: 'pointer' }}>{a.title || a.kind || 'Approval'} <span style={{ color: '#10B981' }}>Pending</span></button>
               ))}
               <h3>Tasks &amp; Leads ({openTasksCount})</h3>
               {tasks.slice(0, 12).map((t) => (
@@ -1253,7 +1253,7 @@ export default function App() {
         </div>
       )}
       {viewMode === '3d' && (
-        <button onClick={() => setViewMode('workspace')} style={{ position: 'fixed', top: 64, left: 16, zIndex: 66, background: '#f97316', color: '#111', border: 0, borderRadius: 999, padding: '8px 16px', fontWeight: 800, cursor: 'pointer' }}>Workspace</button>
+        <button onClick={() => setViewMode('workspace')} style={{ position: 'fixed', top: 64, left: 16, zIndex: 66, background: '#10B981', color: '#111', border: 0, borderRadius: 999, padding: '8px 16px', fontWeight: 800, cursor: 'pointer' }}>Workspace</button>
       )}
 
       {false && (<BottomDock
