@@ -1181,7 +1181,7 @@ export default function App() {
           </div>
           <div style={{ maxWidth: 900, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 10 }}>
             {messages.map((m) => (
-              <div key={m.id} style={{ alignSelf: m.role === 'user' ? 'flex-end' : 'flex-start', maxWidth: '85%', background: m.role === 'user' ? '#7c2d12' : '#1f2937', borderRadius: 16, padding: '10px 14px' }}>
+              <div key={m.id} style={{ alignSelf: m.role === 'user' ? 'flex-end' : 'flex-start', maxWidth: '85%', background: m.role === 'user' ? '#064e3b' : '#1f2937', borderRadius: 16, padding: '10px 14px' }}>
                 <div style={{ fontSize: 12, opacity: 0.75, marginBottom: 4 }}>{m.role === 'user' ? 'Manova' : 'ULTRON'} · {m.time || ''}</div>
                 <div style={{ whiteSpace: 'pre-wrap', lineHeight: 1.5 }}>{m.text}</div>
               </div>
