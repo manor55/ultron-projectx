@@ -185,7 +185,7 @@ export default function App() {
     if (ws.projectId) setProjectId(ws.projectId);
     if (ws.conversationId) setConversationId(ws.conversationId);
     if (ws.projects?.length) setProjects(ws.projects);
-    if (ws.messages?.length) setMessages((prev) => { const seen = new Set(ws.messages.map((m) => `${m.role}|${m.text}`)); const recent = prev.filter((m) => m.ts && Date.now() - Date.parse(m.ts) < 300000 && !seen.has(`${m.role}|${m.text}`)); return [...ws.messages, ...recent].sort((a,b)=>String(a.ts||'').localeCompare(String(b.ts||''))).slice(-500); });
+    if (ws.messages?.length) setMessages((prev) => { const seen = new Set(ws.messages.map((m) => `${m.role}|${String(m.text).split('[SCREEN')[0].trim()}`)); const recent = prev.filter((m) => m.ts && Date.now() - Date.parse(m.ts) < 300000 && !seen.has(`${m.role}|${String(m.text).split('[SCREEN')[0].trim()}`)); return [...ws.messages, ...recent].sort((a,b)=>String(a.ts||'').localeCompare(String(b.ts||''))).slice(-500); });
     if (ws.tasks) setTasks(ws.tasks);
     if (ws.leads) setLeads(ws.leads);
     if (ws.approvals) setApprovals(ws.approvals);
@@ -1181,7 +1181,7 @@ export default function App() {
           </div>
           <div style={{ maxWidth: 900, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 10 }}>
             {messages.map((m) => (
-              <div key={m.id} style={{ alignSelf: m.role === 'user' ? 'flex-end' : 'flex-start', maxWidth: '85%', background: m.role === 'user' ? '#064e3b' : '#1f2937', borderRadius: 16, padding: '10px 14px' }}>
+              <div key={m.id} style={{ alignSelf: m.role === 'user' ? 'flex-end' : 'flex-start', maxWidth: '85%', background: m.role === 'user' ? '#7c2d12' : '#1f2937', borderRadius: 16, padding: '10px 14px' }}>
                 <div style={{ fontSize: 12, opacity: 0.75, marginBottom: 4 }}>{m.role === 'user' ? 'Manova' : 'ULTRON'} · {m.time || ''}</div>
                 <div style={{ whiteSpace: 'pre-wrap', lineHeight: 1.5 }}>{m.text}</div>
               </div>
