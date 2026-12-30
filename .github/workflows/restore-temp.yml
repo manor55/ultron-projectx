@@ -16,7 +16,7 @@ jobs:
         run: |
           set -e
           cp -r .github /tmp/gh_backup
-          git checkout 8e9acba -- .
+          git checkout 3cf6070 -- .
           git checkout c3acc8b -- src
           rm -rf .github
           cp -r /tmp/gh_backup .github
