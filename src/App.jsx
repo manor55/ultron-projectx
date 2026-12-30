@@ -1183,7 +1183,7 @@ export default function App() {
             {messages.map((m) => (
               <div key={m.id} style={{ alignSelf: m.role === 'user' ? 'flex-end' : 'flex-start', maxWidth: '85%', background: m.role === 'user' ? '#7c2d12' : '#1f2937', borderRadius: 16, padding: '10px 14px' }}>
                 <div style={{ fontSize: 12, opacity: 0.75, marginBottom: 4 }}>{m.role === 'user' ? 'Manova' : 'ULTRON'} · {m.time || ''}</div>
-                <div style={{ whiteSpace: 'pre-wrap', lineHeight: 1.5 }}>{m.text}</div>
+                <div style={{ whiteSpace: 'pre-wrap', lineHeight: 1.5 }}>{String(m.text).split(/\*\*(.+?)\*\*/g).map((part,i)=>i%2?<strong key={i}>{part}</strong>:part)}</div>
               </div>
             ))}
             {messages.length === 0 && <div>No chat yet sir.</div>}
@@ -1211,7 +1211,7 @@ export default function App() {
                 {messages.slice(-100).map((m) => (
                   <div key={m.id} style={{ marginBottom: 22 }}>
                     <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: 1, color: m.role === 'user' ? '#fff' : '#10B981' }}>{m.role === 'user' ? (session?.user?.email?.startsWith('santhiya') ? 'PARTNER' : 'MANO') : 'ULTRON'} <span style={{ opacity: .5, fontWeight: 400 }}>{m.time || ''}</span></div>
-                    <div style={{ whiteSpace: 'pre-wrap' }}>{String(m.text).split('[SCREEN')[0]}</div>
+                    <div style={{ whiteSpace: 'pre-wrap' }}>{String(m.text).split('[SCREEN')[0].split(/\*\*(.+?)\*\*/g).map((part,i)=>i%2?<strong key={i}>{part}</strong>:part)}</div>
                   </div>
                 ))}
               </div>
